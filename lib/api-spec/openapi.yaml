@@ -68,6 +68,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /crafty/test-connection:
+    post:
+      operationId: testCraftyConnection
+      tags: [crafty]
+      summary: Testa uma conexão de IA compatível com OpenAI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CraftyConnectionInput"
+      responses:
+        "200":
+          description: Conexão testada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CraftyConnectionTest"
+        "400":
+          description: Endpoint ou modelo inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Provedor recusou ou não implementa o formato compatível
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Chave de API não configurada no servidor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -112,9 +148,38 @@ components:
           maxLength: 5000
         model:
           type: string
-          maxLength: 120
+          minLength: 1
+          maxLength: 200
+        apiEndpoint:
+          type: string
+          format: uri
+          maxLength: 500
       required:
         - messages
+        - model
+        - apiEndpoint
+    CraftyConnectionInput:
+      type: object
+      properties:
+        apiEndpoint:
+          type: string
+          format: uri
+          maxLength: 500
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required: [apiEndpoint, model]
+    CraftyConnectionTest:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        model:
+          type: string
+        message:
+          type: string
+      required: [ok, model, message]
     NarrativeMessage:
       type: object
       properties:

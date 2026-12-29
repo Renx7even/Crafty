@@ -15,6 +15,11 @@ export interface NarrativeChatInput {
   messages: NarrativeMessage[];
   /** @maxLength 5000 */
   characterContext?: string;
-  /** @maxLength 120 */
-  model?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  model: string;
+  /** @maxLength 500 */
+  apiEndpoint: string;
 }

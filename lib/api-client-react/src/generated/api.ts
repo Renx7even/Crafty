@@ -27,6 +27,8 @@ import type {
 import type {
   ApiError,
   CraftyAiStatus,
+  CraftyConnectionInput,
+  CraftyConnectionTest,
   HealthStatus,
   NarrativeChatInput,
   NarrativeChatResponse
@@ -364,5 +366,77 @@ export const useSendCraftyMessage = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getSendCraftyMessageMutationOptions(options), queryClient);
+    }
+
+export const getTestCraftyConnectionUrl = () => {
+
+
+
+
+  return `/api/crafty/test-connection`
+}
+
+/**
+ * @summary Testa uma conexão de IA compatível com OpenAI
+ */
+export const testCraftyConnection = async (craftyConnectionInput: CraftyConnectionInput, options?: Parameters<typeof customFetch>[1]): Promise<CraftyConnectionTest> => {
+
+  return customFetch<CraftyConnectionTest>(getTestCraftyConnectionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(craftyConnectionInput)
+  }
+);}
+
+
+
+
+
+export const getTestCraftyConnectionMutationKey = () => ['testCraftyConnection'] as const;
+
+export const getTestCraftyConnectionMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testCraftyConnection>>, TError,TestCraftyConnectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof testCraftyConnection>>, TError,TestCraftyConnectionMutationVariables, TContext> => {
+
+const mutationKey = getTestCraftyConnectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testCraftyConnection>>, TestCraftyConnectionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  testCraftyConnection(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestCraftyConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof testCraftyConnection>>>
+    export type TestCraftyConnectionMutationBody = BodyType<CraftyConnectionInput>
+    export type TestCraftyConnectionMutationError = ErrorType<ApiError>
+    export type TestCraftyConnectionMutationVariables = {data: BodyType<CraftyConnectionInput>}
+
+    /** @summary Testa uma conexão de IA compatível com OpenAI */
+export const useTestCraftyConnection = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testCraftyConnection>>, TError,TestCraftyConnectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof testCraftyConnection>>,
+        TError,
+        TestCraftyConnectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTestCraftyConnectionMutationOptions(options), queryClient);
     }
 
