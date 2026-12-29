@@ -127,6 +127,7 @@ export function calculate(character: Character) {
     !!arma.name &&
     !!permitted &&
     !permitted.some((x) => normalizeWeapon(x) === normalizeWeapon(arma.name));
+  const weaponPenalty = !isPureWarrior && (hasCleric || hasMonk) && blocked;
   const heavyArmor =
     !!armadura.name &&
     armadura.name !== "Sem armadura" &&
@@ -138,12 +139,11 @@ export function calculate(character: Character) {
   const precisionReduced = heavyArmor && !isPureWarrior;
   const totals = emptyAttributes(),
     finalStats = emptyAttributes();
-  // Weapon restrictions come only from class vetoes, never a manual toggle.
-  const weapon = (hasCleric || hasMonk) && blocked;
+  // Only a weapon outside the active class's permitted list causes a weapon penalty.
   const affected: Record<Attribute, boolean> = {
-    FOR: weapon,
+    FOR: weaponPenalty,
     INT: false,
-    DES: weapon || incompatibleArmor || incompatibleBoots,
+    DES: weaponPenalty || incompatibleArmor || incompatibleBoots,
     RES: incompatibleArmor || incompatibleBoots,
     CAR: false,
     SORTE: false,
@@ -169,6 +169,8 @@ export function calculate(character: Character) {
     hasMonk,
     hasCleric,
     blocked,
+    weaponPenalty,
+    hasWeaponVeto: !!permitted,
     precisionReduced,
     heavyArmor,
     heavyBoots,
