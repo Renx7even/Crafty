@@ -3,7 +3,6 @@ import {
   ATTRIBUTES,
   CLASS_LIST,
   CLERIC_WEAPON_OPTIONS,
-  WEAPON_OPTIONS,
   ARMOR_OPTIONS,
   BOOTS_OPTIONS,
   calculate,
@@ -249,14 +248,15 @@ export function Sheet({
           As regras são aplicadas automaticamente: armas fora do veto de Clérigo
           ou Monge reduzem FOR e DES à metade; armadura pesada reduz RES e DES e
           a precisão; botas pesadas reduzem RES e DES. Guerreiro puro ignora
-          penalidades de equipamento. Mixer com Guerreiro não é Guerreiro puro.
+          penalidades de equipamento. Mixer com apenas Guerreiro também conta
+          como Guerreiro puro.
         </p>
         <details>
           <summary>Itens equipados e juramento</summary>
           <div className="grid">
             {(
               [
-                ["arma", "Arma", WEAPON_OPTIONS],
+                ["arma", "Arma", null],
                 ["armadura", "Armadura", ARMOR_OPTIONS],
                 ["botas", "Botas", BOOTS_OPTIONS],
               ] as const
@@ -265,7 +265,7 @@ export function Sheet({
                 <label htmlFor={key}>{title}</label>
                 <input
                   id={key}
-                  list={key + "List"}
+                  list={options ? key + "List" : undefined}
                   maxLength={60}
                   value={c[key].name}
                   onChange={(e) => {
@@ -274,13 +274,15 @@ export function Sheet({
                     change({ [key]: { name, heavy } });
                   }}
                 />
-                <datalist id={key + "List"}>
-                  {options
-                    .filter((o) => o !== "Outro")
-                    .map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                </datalist>
+                {options && (
+                  <datalist id={key + "List"}>
+                    {options
+                      .filter((o) => o !== "Outro")
+                      .map((o) => (
+                        <option key={o}>{o}</option>
+                      ))}
+                  </datalist>
+                )}
               </div>
             ))}
           </div>
@@ -324,7 +326,7 @@ export function Sheet({
         <p className="notice" id="penaltyMessage">
           {r.isPureWarrior
             ? "Guerreiro puro: sem penalidades de incompatibilidade de armas, armaduras ou botas."
-            : "Penalidades aplicadas apenas ao equipamento marcado. Os bônus de classe permanecem na ficha; Mixer não recebe a exceção de Guerreiro puro."}
+            : "Penalidades aplicadas automaticamente conforme classe e equipamento. Os bônus de classe permanecem na ficha."}
           {r.precisionReduced ? " Precisão reduzida pela armadura pesada." : ""}
         </p>
       </div>
