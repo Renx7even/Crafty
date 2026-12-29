@@ -6,7 +6,9 @@ import {
 export function Chat({
   kind,
   visible,
+  apiEndpoint,
   model,
+  enabled,
   context,
   history,
   store,
@@ -14,7 +16,9 @@ export function Chat({
 }: {
   kind: "assistant" | "rpg";
   visible: boolean;
+  apiEndpoint: string;
   model: string;
+  enabled: boolean;
   context?: string;
   history: NarrativeMessage[];
   store: (messages: NarrativeMessage[]) => void;
@@ -43,21 +47,22 @@ export function Chat({
     setError("");
     onBusy?.(true);
     try {
-      const content = model
+      const content = enabled
         ? (
             await chat.mutateAsync({
               data: {
                 messages: messages
                   .slice(-20)
                   .map((m) => ({ ...m, content: m.content.slice(0, 4000) })),
+                apiEndpoint,
                 model,
                 characterContext: context,
               },
             })
           ).content
         : rpg
-          ? `O mundo reage à sua ação: ${messages.at(-1)?.content}\n\nDescreva melhor sua abordagem ou diga o que deseja fazer em seguida. (Modo local: ative a IA em Mais para narração generativa.)`
-          : `Recebi sua pergunta: “${messages.at(-1)?.content}”.\n\nO modo local não usa um modelo de linguagem. Ative a IA em Mais para respostas generativas.`;
+          ? `O mundo reage à sua ação: ${messages.at(-1)?.content}\n\nDescreva melhor sua abordagem ou diga o que deseja fazer em seguida. (Modo local: configure uma API em Mais para narração generativa.)`
+          : `Recebi sua pergunta: “${messages.at(-1)?.content}”.\n\nO modo local não usa um modelo de linguagem. Configure uma API em Mais para respostas generativas.`;
       store([...messages, { role: "assistant", content }]);
     } catch {
       setError("A IA não respondeu. Sua mensagem foi mantida.");

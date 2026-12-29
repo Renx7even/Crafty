@@ -40,7 +40,10 @@ export const sendCraftyMessageBodyMessagesMax = 30;
 
 export const sendCraftyMessageBodyCharacterContextMax = 5000;
 
-export const sendCraftyMessageBodyModelMax = 120;
+export const sendCraftyMessageBodyModelMin = 1;
+export const sendCraftyMessageBodyModelMax = 200;
+
+export const sendCraftyMessageBodyApiEndpointMax = 500;
 
 
 
@@ -50,13 +53,36 @@ export const SendCraftyMessageBody = zod.object({
   "content": zod.string().min(sendCraftyMessageBodyMessagesItemContentMin).max(sendCraftyMessageBodyMessagesItemContentMax)
 })).min(sendCraftyMessageBodyMessagesMin).max(sendCraftyMessageBodyMessagesMax),
   "characterContext": zod.string().max(sendCraftyMessageBodyCharacterContextMax).optional(),
-  "model": zod.string().max(sendCraftyMessageBodyModelMax).optional()
+  "model": zod.string().min(sendCraftyMessageBodyModelMin).max(sendCraftyMessageBodyModelMax),
+  "apiEndpoint": zod.url().max(sendCraftyMessageBodyApiEndpointMax)
 })
 
 export const SendCraftyMessageResponse = zod.object({
   "content": zod.string(),
   "provider": zod.string(),
   "model": zod.string()
+})
+
+
+/**
+ * @summary Testa uma conexão de IA compatível com OpenAI
+ */
+export const testCraftyConnectionBodyApiEndpointMax = 500;
+
+export const testCraftyConnectionBodyModelMin = 1;
+export const testCraftyConnectionBodyModelMax = 200;
+
+
+
+export const TestCraftyConnectionBody = zod.object({
+  "apiEndpoint": zod.url().max(testCraftyConnectionBodyApiEndpointMax),
+  "model": zod.string().min(testCraftyConnectionBodyModelMin).max(testCraftyConnectionBodyModelMax)
+})
+
+export const TestCraftyConnectionResponse = zod.object({
+  "ok": zod.boolean(),
+  "model": zod.string(),
+  "message": zod.string()
 })
 
 

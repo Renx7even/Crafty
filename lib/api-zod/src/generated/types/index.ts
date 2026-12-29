@@ -8,6 +8,8 @@
 
 export * from './apiError';
 export * from './craftyAiStatus';
+export * from './craftyConnectionInput';
+export * from './craftyConnectionTest';
 export * from './healthStatus';
 export * from './narrativeChatInput';
 export * from './narrativeChatResponse';

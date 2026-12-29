@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   useGetCraftyStatus,
-  useSendCraftyMessage,
+  useTestCraftyConnection,
   type NarrativeMessage,
 } from "@workspace/api-client-react";
 import Frame, { type View } from "./Frame";
@@ -20,6 +20,8 @@ type Conversation = { messages: NarrativeMessage[] };
 const STORAGE_CHARACTER = "crafty.character.v1";
 const STORAGE_CONVERSATION = "crafty.conversation.v1";
 const STORAGE_EQUIPMENT_RULES = "crafty.equipment-rules.v1";
+const STORAGE_AI_CONNECTION = "crafty.ai-connection.v1";
+type AiConnection = { apiEndpoint: string; model: string };
 const defaultCharacter = (): Character => ({
   id: crypto.randomUUID(),
   nome: "",
@@ -53,6 +55,21 @@ const readStorage = <T,>(key: string, fallback: T): T => {
     return fallback;
   }
 };
+function errorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "data" in error) {
+    const data = (error as { data?: unknown }).data;
+    if (
+      data &&
+      typeof data === "object" &&
+      "error" in data &&
+      typeof (data as { error: unknown }).error === "string"
+    )
+      return (data as { error: string }).error;
+  }
+  return error instanceof Error
+    ? error.message
+    : "Falha no teste de conexão. Confira endpoint, modelo e chave.";
+}
 
 type Roster = { active: string; names: Record<string, string> };
 const suffix = (id: string) => (id === "original" ? "" : "." + id);
@@ -111,19 +128,19 @@ export default function CraftyPage() {
         messages: [],
       }).messages,
   );
-  const [model, setModel] = useState(() => readStorage("crafty.model", ""));
-  const [choice, setChoice] = useState(model);
+  const [connection, setConnection] = useState<AiConnection>(() =>
+    readStorage(STORAGE_AI_CONNECTION, { apiEndpoint: "", model: "" }),
+  );
+  const [connectionDraft, setConnectionDraft] = useState(connection);
   const [feedback, setFeedback] = useState("");
-  const test = useSendCraftyMessage();
+  const test = useTestCraftyConnection();
   const status = useGetCraftyStatus();
   const ai = status.data;
-  const online =
-    ai?.configured && model !== "local"
-      ? ai.supportedModels.includes(model)
-        ? model
-        : ai.model
-      : "";
-  const selected = ai?.supportedModels.includes(choice) ? choice : ai?.model;
+  const online = Boolean(
+    ai?.configured &&
+      connection.apiEndpoint.trim() &&
+      connection.model.trim(),
+  );
   function write(key: string, value: unknown) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
@@ -217,6 +234,10 @@ export default function CraftyPage() {
                   write("crafty.campaign", e.target.value);
                 }}
               />
+              <small className="small">
+                Cole a URL base ou o endpoint completo terminado em
+                {" "}/chat/completions.
+              </small>
             </div>
             <div className="field">
               <label htmlFor="activeCharacter">Personagem ativo</label>
@@ -243,7 +264,9 @@ export default function CraftyPage() {
           kind="rpg"
           history={history}
           context={context}
-          model={online}
+          apiEndpoint={connection.apiEndpoint}
+          model={connection.model}
+          enabled={online}
           onBusy={setBusy}
           store={(messages) => {
             setHistory(messages);
@@ -252,7 +275,7 @@ export default function CraftyPage() {
         />
         <p className="small">
           {online
-            ? "O narrador recebe a campanha, a ficha salva e as mensagens recentes."
+            ? "O narrador usa a API e o modelo configurados, além da ficha e das mensagens recentes."
             : "Modo local simples, sem narração generativa. Configure a IA em Mais."}
         </p>
       </section>
@@ -281,7 +304,9 @@ export default function CraftyPage() {
         <Chat
           kind="assistant"
           visible={view === "assistant"}
-          model={online}
+          apiEndpoint={connection.apiEndpoint}
+          model={connection.model}
+          enabled={online}
           history={assistant}
           store={(messages) => {
             setAssistant(messages);
@@ -293,46 +318,57 @@ export default function CraftyPage() {
         <h2>Configurações de IA</h2>
         <div className="panel">
           <p className="muted">
-            O Crafty funciona localmente sem chave. Para respostas generativas,
-            use o provedor configurado no servidor. A chave não fica no
-            navegador.
+            Informe uma API HTTPS pública compatível com OpenAI Chat
+            Completions e o identificador exato do modelo. A chave é guardada
+            somente em Secrets no servidor; nunca a coloque nestes campos.
           </p>
           <div className="grid">
             <div className="field">
-              <label htmlFor="provider">Provedor</label>
-              <select
-                id="provider"
-                value={
-                  choice === "local" || !ai?.configured ? "local" : "server"
-                }
-                onChange={(e) => {
-                  setChoice(
-                    e.target.value === "local" ? "local" : (ai?.model ?? ""),
-                  );
+              <label htmlFor="apiEndpoint">API</label>
+              <input
+                id="apiEndpoint"
+                type="url"
+                inputMode="url"
+                maxLength={500}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="https://api.exemplo.com/v1"
+                value={connectionDraft.apiEndpoint}
+                onChange={(event) => {
+                  setConnectionDraft({
+                    ...connectionDraft,
+                    apiEndpoint: event.target.value,
+                  });
                   setFeedback("");
                 }}
-              >
-                <option value="local">Modo local</option>
-                {ai?.configured && (
-                  <option value="server">{ai.provider}</option>
-                )}
-              </select>
+              />
+              <small className="small">
+                Cole a URL base ou o endpoint completo terminado em
+                {" "}/chat/completions.
+              </small>
             </div>
             <div className="field">
               <label htmlFor="model">Modelo</label>
-              <select
+              <input
                 id="model"
-                disabled={!ai?.configured || choice === "local"}
-                value={selected}
-                onChange={(e) => {
-                  setChoice(e.target.value);
+                maxLength={200}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Identificador exato do modelo"
+                value={connectionDraft.model}
+                onChange={(event) => {
+                  setConnectionDraft({
+                    ...connectionDraft,
+                    model: event.target.value,
+                  });
                   setFeedback("");
                 }}
-              >
-                {ai?.supportedModels.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
+              />
+              <small className="small">
+                Use o identificador exato informado pelo serviço.
+              </small>
             </div>
           </div>
           <div className="footer-actions">
@@ -341,13 +377,14 @@ export default function CraftyPage() {
               id="saveSettings"
               disabled={status.isLoading}
               onClick={() => {
-                const value =
-                  ai?.configured && choice !== "local"
-                    ? selected || ""
-                    : "local";
-                if (write("crafty.model", value)) {
-                  setModel(value);
-                  setFeedback("Configurações salvas neste navegador.");
+                const value = {
+                  apiEndpoint: connectionDraft.apiEndpoint.trim(),
+                  model: connectionDraft.model.trim(),
+                };
+                if (write(STORAGE_AI_CONNECTION, value)) {
+                  setConnection(value);
+                  setConnectionDraft(value);
+                  setFeedback("API e modelo salvos neste dispositivo.");
                 }
               }}
             >
@@ -355,26 +392,24 @@ export default function CraftyPage() {
             </button>
             <button
               id="testAI"
-              disabled={test.isPending || !ai?.configured || choice === "local"}
+              disabled={
+                test.isPending ||
+                !ai?.configured ||
+                !connectionDraft.apiEndpoint.trim() ||
+                !connectionDraft.model.trim()
+              }
               onClick={() =>
                 test.mutate(
                   {
                     data: {
-                      messages: [
-                        {
-                          role: "user",
-                          content: "Responda apenas: conexão funcionando.",
-                        },
-                      ],
-                      model: selected,
+                      apiEndpoint: connectionDraft.apiEndpoint.trim(),
+                      model: connectionDraft.model.trim(),
                     },
                   },
                   {
-                    onSuccess: () => setFeedback("Conexão funcionando."),
-                    onError: () =>
-                      setFeedback(
-                        "Falha ao consultar o provedor. Confira a configuração do servidor.",
-                      ),
+                    onSuccess: (result) => setFeedback(result.message),
+                    onError: (error) =>
+                      setFeedback(errorMessage(error)),
                   },
                 )
               }
@@ -385,13 +420,14 @@ export default function CraftyPage() {
           <p id="settingsStatus" role="status" className="notice">
             {status.isLoading
               ? "Verificando configuração…"
-              : ai?.setupMessage ||
-                (!ai
-                  ? "Servidor indisponível. Modo local ativo."
+              : !ai
+                ? "Servidor indisponível. O modo local continua disponível."
+                : !ai.configured
+                  ? ai.setupMessage
                   : test.isPending
-                    ? "Testando…"
+                    ? "Testando conexão…"
                     : feedback ||
-                      "Nenhuma chave é necessária para usar o modo local.")}
+                      "Chave do servidor configurada. Salve e teste sua conexão."}
           </p>
         </div>
         <div className="panel">

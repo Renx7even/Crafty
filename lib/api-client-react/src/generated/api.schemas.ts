@@ -43,8 +43,29 @@ export interface NarrativeChatInput {
   messages: NarrativeMessage[];
   /** @maxLength 5000 */
   characterContext?: string;
-  /** @maxLength 120 */
-  model?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  model: string;
+  /** @maxLength 500 */
+  apiEndpoint: string;
+}
+
+export interface CraftyConnectionInput {
+  /** @maxLength 500 */
+  apiEndpoint: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  model: string;
+}
+
+export interface CraftyConnectionTest {
+  ok: boolean;
+  model: string;
+  message: string;
 }
 
 export interface NarrativeChatResponse {
