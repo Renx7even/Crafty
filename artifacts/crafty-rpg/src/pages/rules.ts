@@ -1,13 +1,40 @@
 export type Attribute = "FOR" | "INT" | "DES" | "RES" | "CAR" | "SORTE";
 export type Attributes = Record<Attribute, number>;
-export type ClassName =
-  | "Guerreiro"
-  | "Bárbaro"
-  | "Paladino"
-  | "Monge"
-  | "Ladino"
-  | "Clérigo"
-  | "Mixer";
+export const CLASS_LIST = [
+  "Guerreiro",
+  "Bárbaro",
+  "Paladino",
+  "Monge",
+  "Ladino",
+  "Ranger",
+  "Bardo",
+  "Clérigo",
+  "Druida",
+  "Mago",
+  "Feiticeiro",
+  "Bruxo",
+  "Alquimista",
+  "Artífice",
+  "Mixer",
+] as const;
+export type ClassName = (typeof CLASS_LIST)[number];
+export const CLASS_BONUSES: Record<ClassName, Partial<Attributes>> = {
+  Guerreiro: { FOR: 5, RES: 3 },
+  Bárbaro: { FOR: 3, RES: 5 },
+  Paladino: { FOR: 4, INT: 2, RES: 2 },
+  Monge: { FOR: 2, DES: 4, RES: 2 },
+  Ladino: { DES: 5, CAR: 3 },
+  Ranger: { INT: 2, DES: 4 },
+  Bardo: { DES: 3, CAR: 5 },
+  Clérigo: { INT: 4, CAR: 2 },
+  Druida: { INT: 5 },
+  Mago: { INT: 8 },
+  Feiticeiro: { INT: 8 },
+  Bruxo: { INT: 8 },
+  Alquimista: { INT: 4, DES: 4 },
+  Artífice: { INT: 3, DES: 5 },
+  Mixer: {},
+};
 export type Equipment = {
   name: string;
   heavy?: boolean;
@@ -27,6 +54,7 @@ export type Character = {
   botas: Equipment;
   filosofia: string;
   permitidas?: string;
+  slots?: string[];
   inventory: { id: string; name: string; spaces: number }[];
 };
 export const ATTRIBUTES: Attribute[] = [
@@ -37,22 +65,6 @@ export const ATTRIBUTES: Attribute[] = [
   "CAR",
   "SORTE",
 ];
-export const CLASS_LIST: ClassName[] = [
-  "Guerreiro",
-  "Bárbaro",
-  "Paladino",
-  "Monge",
-  "Ladino",
-  "Clérigo",
-  "Mixer",
-];
-export const CLASS_BONUSES: Partial<Record<ClassName, Partial<Attributes>>> = {
-  Guerreiro: { FOR: 5, RES: 3 },
-  Bárbaro: { FOR: 3, RES: 5 },
-  Paladino: { FOR: 4, INT: 2, RES: 2 },
-  Monge: { FOR: 2, DES: 4, RES: 2 },
-  Ladino: { DES: 5, CAR: 3 },
-};
 export const WEAPON_OPTIONS = [
   "Espada curta",
   "Espada média",
@@ -109,36 +121,39 @@ export function calculate(character: Character) {
     armor &&
     (armadura.heavy ?? armadura.name.includes("pesada"));
   const heavyBoots = botas.heavy ?? botas.name.includes("pesadas");
-  const equipmentPenalties = emptyAttributes();
-  if (!isPureWarrior) {
-    if (blocked) equipmentPenalties.FOR = arma.forPenalty ?? 1;
-    if (armor && armadura.restricted)
-      equipmentPenalties.RES = armadura.resPenalty ?? 1;
-    equipmentPenalties.DES =
-      (precisionReduced ? (armadura.desPenalty ?? 1) : 0) +
-      (botas.name && heavyBoots ? (botas.desPenalty ?? 1) : 0);
+  const totals = emptyAttributes(),
+    finalStats = emptyAttributes();
+  const weapon = blocked || !!arma.restricted,
+    boots = !!(botas.restricted || heavyBoots);
+  const affected: Record<Attribute, boolean> = {
+    FOR: weapon,
+    INT: false,
+    DES: boots || weapon,
+    RES: !!armadura.restricted || boots,
+    CAR: false,
+    SORTE: false,
+  };
+  for (const a of ATTRIBUTES) {
+    totals[a] = character.atributosBase[a] + bonuses[a];
+    affected[a] = !isPureWarrior && affected[a];
+    finalStats[a] = affected[a] ? Math.floor(totals[a] / 2) : totals[a];
   }
-  const finalStats = emptyAttributes();
-  for (const attr of ATTRIBUTES)
-    finalStats[attr] = Math.max(
-      0,
-      character.atributosBase[attr] + bonuses[attr] - equipmentPenalties[attr],
-    );
   const derived = {
-    HP: 10 + 8 * finalStats.RES,
-    SP: 10 + 8 * finalStats.DES,
-    MP: 10 + 8 * finalStats.INT,
+    HP: 10 + 8 * totals.RES,
+    SP: 10 + 8 * totals.DES,
+    MP: 10 + 8 * totals.INT,
   };
   return {
     bonuses,
+    totals,
+    affected,
+    finalStats,
+    derived,
+    capacity: 3 + 2 * totals.FOR,
     isPureWarrior,
     hasMonk,
     hasCleric,
     blocked,
     precisionReduced,
-    equipmentPenalties,
-    finalStats,
-    derived,
-    capacity: 3 + 2 * finalStats.FOR,
   };
 }
