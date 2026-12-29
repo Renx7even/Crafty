@@ -76,14 +76,6 @@ export const CLERIC_WEAPON_OPTIONS = [
   "Chicote",
   "Lança",
 ];
-export const ARMOR_OPTIONS = [
-  "Sem armadura",
-  "Armadura leve",
-  "Armadura média",
-  "Armadura pesada",
-  "Outro",
-];
-export const BOOTS_OPTIONS = ["Botas leves", "Botas pesadas", "Outro"];
 export const emptyAttributes = (): Attributes => ({
   FOR: 0,
   INT: 0,

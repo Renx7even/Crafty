@@ -3,8 +3,6 @@ import {
   ATTRIBUTES,
   CLASS_LIST,
   CLERIC_WEAPON_OPTIONS,
-  ARMOR_OPTIONS,
-  BOOTS_OPTIONS,
   calculate,
   type Character,
   type ClassName,
@@ -268,16 +266,15 @@ export function Sheet({
           <div className="grid">
             {(
               [
-                ["arma", "Arma", null],
-                ["armadura", "Armadura", ARMOR_OPTIONS],
-                ["botas", "Botas", BOOTS_OPTIONS],
+                ["arma", "Arma"],
+                ["armadura", "Armadura"],
+                ["botas", "Botas"],
               ] as const
-            ).map(([key, title, options]) => (
+            ).map(([key, title]) => (
               <div key={key} className="field">
                 <label htmlFor={key}>{title}</label>
                 <input
                   id={key}
-                  list={options ? key + "List" : undefined}
                   maxLength={60}
                   value={c[key].name}
                   onChange={(e) => {
@@ -286,15 +283,6 @@ export function Sheet({
                     change({ [key]: { name, heavy } });
                   }}
                 />
-                {options && (
-                  <datalist id={key + "List"}>
-                    {options
-                      .filter((o) => o !== "Outro")
-                      .map((o) => (
-                        <option key={o}>{o}</option>
-                      ))}
-                  </datalist>
-                )}
               </div>
             ))}
           </div>
