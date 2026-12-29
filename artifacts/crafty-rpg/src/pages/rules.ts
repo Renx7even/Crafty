@@ -38,10 +38,6 @@ export const CLASS_BONUSES: Record<ClassName, Partial<Attributes>> = {
 export type Equipment = {
   name: string;
   heavy?: boolean;
-  restricted?: boolean;
-  resPenalty?: number;
-  forPenalty?: number;
-  desPenalty?: number;
 };
 export type Character = {
   id: string;
@@ -147,24 +143,24 @@ export function calculate(character: Character) {
     !!arma.name &&
     !!permitted &&
     !permitted.some((x) => normalizeWeapon(x) === normalizeWeapon(arma.name));
-  const armor = !!armadura.name && armadura.name !== "Sem armadura";
-  const precisionReduced =
-    !isPureWarrior &&
-    armor &&
-    (armadura.heavy ?? armadura.name.includes("pesada"));
-  const heavyBoots = botas.heavy ?? botas.name.includes("pesadas");
+  const heavyArmor =
+    !!armadura.name &&
+    armadura.name !== "Sem armadura" &&
+    (armadura.heavy === true || /pesad[oa]s?/i.test(armadura.name));
+  const heavyBoots =
+    botas.heavy === true || /pesad[oa]s?/i.test(botas.name);
+  const incompatibleArmor = heavyArmor && !isPureWarrior;
+  const incompatibleBoots = heavyBoots && !isPureWarrior;
+  const precisionReduced = heavyArmor && !isPureWarrior;
   const totals = emptyAttributes(),
     finalStats = emptyAttributes();
-  // Clérigo and Monge use class-specific weapon vetoes. A weapon on their
-  // permitted list must never be treated as generically incompatible.
-  const weapon =
-    hasCleric || hasMonk ? blocked : blocked || !!arma.restricted;
-  const boots = !!(botas.restricted || heavyBoots);
+  // Weapon restrictions come only from class vetoes, never a manual toggle.
+  const weapon = (hasCleric || hasMonk) && blocked;
   const affected: Record<Attribute, boolean> = {
     FOR: weapon,
     INT: false,
-    DES: boots || weapon,
-    RES: !!armadura.restricted || boots,
+    DES: weapon || incompatibleArmor || incompatibleBoots,
+    RES: incompatibleArmor || incompatibleBoots,
     CAR: false,
     SORTE: false,
   };
@@ -190,5 +186,9 @@ export function calculate(character: Character) {
     hasCleric,
     blocked,
     precisionReduced,
+    heavyArmor,
+    heavyBoots,
+    incompatibleArmor,
+    incompatibleBoots,
   };
 }
