@@ -1,0 +1,1 @@
+- [Regras em aberto](regras.md) — Dados de classe e exceções que ainda dependem do autor.

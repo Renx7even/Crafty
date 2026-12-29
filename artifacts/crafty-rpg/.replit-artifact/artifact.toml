@@ -1,5 +1,5 @@
 kind = "web"
-previewPath = "/crafty-rpg/"
+previewPath = "/"
 title = "Crafty"
 description = "Um RPG narrativo mobile-first em português para criar personagens, montar classes e equipamento, e jogar histórias com um assistente de IA."
 version = "1.0.0"
@@ -8,7 +8,7 @@ router = "path"
 
 [[services]]
 name = "web"
-paths = [ "/crafty-rpg/" ]
+paths = [ "/" ]
 localPort = 23969
 
 [services.development]
@@ -25,4 +25,4 @@ to = "/index.html"
 
 [services.env]
 PORT = "23969"
-BASE_PATH = "/crafty-rpg/"
+BASE_PATH = "/"
