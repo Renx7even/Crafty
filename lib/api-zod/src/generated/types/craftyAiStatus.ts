@@ -8,9 +8,6 @@
 
 export interface CraftyAiStatus {
   configured: boolean;
-  provider: string;
-  model: string;
-  supportedModels: string[];
   /** @nullable */
   setupMessage: string | null;
 }

@@ -11,9 +11,6 @@ export interface HealthStatus {
 
 export interface CraftyAiStatus {
   configured: boolean;
-  provider: string;
-  model: string;
-  supportedModels: string[];
   /** @nullable */
   setupMessage: string | null;
 }
@@ -43,11 +40,6 @@ export interface NarrativeChatInput {
   messages: NarrativeMessage[];
   /** @maxLength 5000 */
   characterContext?: string;
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  model: string;
   /** @maxLength 500 */
   apiEndpoint: string;
 }
@@ -55,11 +47,6 @@ export interface NarrativeChatInput {
 export interface CraftyConnectionInput {
   /** @maxLength 500 */
   apiEndpoint: string;
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  model: string;
 }
 
 export interface CraftyConnectionTest {

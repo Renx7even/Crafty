@@ -21,7 +21,7 @@ const STORAGE_CHARACTER = "crafty.character.v1";
 const STORAGE_CONVERSATION = "crafty.conversation.v1";
 const STORAGE_EQUIPMENT_RULES = "crafty.equipment-rules.v1";
 const STORAGE_AI_CONNECTION = "crafty.ai-connection.v1";
-type AiConnection = { apiEndpoint: string; model: string };
+type AiConnection = { apiEndpoint: string };
 const defaultCharacter = (): Character => ({
   id: crypto.randomUUID(),
   nome: "",
@@ -68,7 +68,7 @@ function errorMessage(error: unknown): string {
   }
   return error instanceof Error
     ? error.message
-    : "Falha no teste de conexão. Confira endpoint, modelo e chave.";
+    : "Falha no teste de conexão. Confira o endpoint e a chave.";
 }
 
 type Roster = { active: string; names: Record<string, string> };
@@ -129,7 +129,7 @@ export default function CraftyPage() {
       }).messages,
   );
   const [connection, setConnection] = useState<AiConnection>(() =>
-    readStorage(STORAGE_AI_CONNECTION, { apiEndpoint: "", model: "" }),
+    readStorage(STORAGE_AI_CONNECTION, { apiEndpoint: "" }),
   );
   const [connectionDraft, setConnectionDraft] = useState(connection);
   const [feedback, setFeedback] = useState("");
@@ -137,9 +137,7 @@ export default function CraftyPage() {
   const status = useGetCraftyStatus();
   const ai = status.data;
   const online = Boolean(
-    ai?.configured &&
-      connection.apiEndpoint.trim() &&
-      connection.model.trim(),
+    ai?.configured && connection.apiEndpoint.trim(),
   );
   function write(key: string, value: unknown) {
     try {
@@ -265,7 +263,6 @@ export default function CraftyPage() {
           history={history}
           context={context}
           apiEndpoint={connection.apiEndpoint}
-          model={connection.model}
           enabled={online}
           onBusy={setBusy}
           store={(messages) => {
@@ -275,7 +272,7 @@ export default function CraftyPage() {
         />
         <p className="small">
           {online
-            ? "O narrador usa a API e o modelo configurados, além da ficha e das mensagens recentes."
+            ? "O narrador usa a API conectada, além da ficha e das mensagens recentes."
             : "Modo local simples, sem narração generativa. Configure a IA em Mais."}
         </p>
       </section>
@@ -305,7 +302,6 @@ export default function CraftyPage() {
           kind="assistant"
           visible={view === "assistant"}
           apiEndpoint={connection.apiEndpoint}
-          model={connection.model}
           enabled={online}
           history={assistant}
           store={(messages) => {
@@ -318,9 +314,9 @@ export default function CraftyPage() {
         <h2>Configurações de IA</h2>
         <div className="panel">
           <p className="muted">
-            Informe uma API HTTPS pública compatível com OpenAI Chat
-            Completions e o identificador exato do modelo. A chave é guardada
-            somente em Secrets no servidor; nunca a coloque nestes campos.
+            Cole a URL HTTPS pública da API. O Crafty detecta automaticamente
+            um modelo disponível. A chave fica somente em Secrets no servidor;
+            nunca a coloque nesta página.
           </p>
           <div className="grid">
             <div className="field">
@@ -344,77 +340,46 @@ export default function CraftyPage() {
                 }}
               />
               <small className="small">
-                Cole a URL base ou o endpoint completo terminado em
-                {" "}/chat/completions.
-              </small>
-            </div>
-            <div className="field">
-              <label htmlFor="model">Modelo</label>
-              <input
-                id="model"
-                maxLength={200}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="Identificador exato do modelo"
-                value={connectionDraft.model}
-                onChange={(event) => {
-                  setConnectionDraft({
-                    ...connectionDraft,
-                    model: event.target.value,
-                  });
-                  setFeedback("");
-                }}
-              />
-              <small className="small">
-                Use o identificador exato informado pelo serviço.
+                Aceita URL base ou URL terminada em /chat/completions. O
+                serviço deve oferecer /models e chat completions compatíveis
+                com OpenAI.
               </small>
             </div>
           </div>
           <div className="footer-actions">
             <button
               className="primary"
-              id="saveSettings"
-              disabled={status.isLoading}
-              onClick={() => {
-                const value = {
-                  apiEndpoint: connectionDraft.apiEndpoint.trim(),
-                  model: connectionDraft.model.trim(),
-                };
-                if (write(STORAGE_AI_CONNECTION, value)) {
-                  setConnection(value);
-                  setConnectionDraft(value);
-                  setFeedback("API e modelo salvos neste dispositivo.");
-                }
-              }}
-            >
-              Salvar configurações
-            </button>
-            <button
-              id="testAI"
+              id="connectAI"
               disabled={
                 test.isPending ||
                 !ai?.configured ||
-                !connectionDraft.apiEndpoint.trim() ||
-                !connectionDraft.model.trim()
+                !connectionDraft.apiEndpoint.trim()
               }
-              onClick={() =>
+              onClick={() => {
+                const value = {
+                  apiEndpoint: connectionDraft.apiEndpoint.trim(),
+                };
                 test.mutate(
+                  { data: value },
                   {
-                    data: {
-                      apiEndpoint: connectionDraft.apiEndpoint.trim(),
-                      model: connectionDraft.model.trim(),
+                    onSuccess: (result) => {
+                      if (write(STORAGE_AI_CONNECTION, value)) {
+                        setConnection(value);
+                        setConnectionDraft(value);
+                        setFeedback(result.message);
+                      } else {
+                        setFeedback(
+                          "Conexão testada, mas não foi possível salvar a URL neste dispositivo.",
+                        );
+                      }
                     },
-                  },
-                  {
-                    onSuccess: (result) => setFeedback(result.message),
                     onError: (error) =>
                       setFeedback(errorMessage(error)),
                   },
-                )
-              }
+                );
+              }}
             >
-              Testar conexão
+              {test.isPending ? "Conectando…" : "Conectar API"}
             </button>
           </div>
           <p id="settingsStatus" role="status" className="notice">
@@ -427,7 +392,7 @@ export default function CraftyPage() {
                   : test.isPending
                     ? "Testando conexão…"
                     : feedback ||
-                      "Chave do servidor configurada. Salve e teste sua conexão."}
+                      "Chave do servidor configurada. Informe uma URL HTTPS para conectar."}
           </p>
         </div>
         <div className="panel">
