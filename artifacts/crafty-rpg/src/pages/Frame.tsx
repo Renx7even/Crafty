@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type View = 'home' | 'rpg' | 'character' | 'assistant' | 'settings';
+export type View = 'home' | 'rpg' | 'character' | 'assistant' | 'settings' | 'equipment-rules';
 
 interface FrameProps {
   view: View;

@@ -7,10 +7,19 @@ import {
 import Frame, { type View } from "./Frame";
 import { Sheet, sheet, mainClass } from "./Sheet";
 import { Chat } from "./Chat";
-import { emptyAttributes, type Character, calculate } from "./rules";
+import { EquipmentRulesAdmin } from "./EquipmentRulesAdmin";
+import {
+  DEFAULT_EQUIPMENT_RULES,
+  emptyAttributes,
+  normalizeEquipmentRules,
+  type Character,
+  type EquipmentRules,
+  calculate,
+} from "./rules";
 type Conversation = { messages: NarrativeMessage[] };
 const STORAGE_CHARACTER = "crafty.character.v1";
 const STORAGE_CONVERSATION = "crafty.conversation.v1";
+const STORAGE_EQUIPMENT_RULES = "crafty.equipment-rules.v1";
 const defaultCharacter = (): Character => ({
   id: crypto.randomUUID(),
   nome: "",
@@ -58,7 +67,8 @@ function currentView(): View {
   return id === "character" ||
     id === "rpg" ||
     id === "assistant" ||
-    id === "settings"
+    id === "settings" ||
+    id === "equipment-rules"
     ? id
     : "home";
 }
@@ -79,6 +89,11 @@ export default function CraftyPage() {
     }),
   );
   const [c, setC] = useState(() => load(roster.active));
+  const [equipmentRules, setEquipmentRules] = useState<EquipmentRules>(() =>
+    normalizeEquipmentRules(
+      readStorage(STORAGE_EQUIPMENT_RULES, DEFAULT_EQUIPMENT_RULES),
+    ),
+  );
   const [draft, setDraft] = useState<Character>(() =>
     normalizeCharacter(readStorage("crafty.draft", c)),
   );
@@ -149,11 +164,11 @@ export default function CraftyPage() {
       !hasChanges || confirm("Descartar as alterações não salvas na ficha?")
     );
   }
-  const r = calculate(c);
+  const r = calculate(c, equipmentRules);
   const summary = c.nome
     ? `${c.nome} — ${mainClass(c)}. HP ${r.derived.HP}, SP ${r.derived.SP}, MP ${r.derived.MP}.`
     : "Nenhum personagem salvo ainda. Crie sua primeira ficha para começar.";
-  const data = sheet(c);
+  const data = sheet(c, equipmentRules);
   const context = JSON.stringify({
     campanha: campaign,
     ficha: c.nome
@@ -245,6 +260,7 @@ export default function CraftyPage() {
         <Sheet
           key={draft.id}
           c={draft}
+          rules={equipmentRules}
           busy={busy}
           update={edit}
           save={() =>
@@ -385,6 +401,23 @@ export default function CraftyPage() {
             navegador. O modo local não é um modelo generativo.
           </p>
         </div>
+      </section>
+      <section
+        id="equipment-rules"
+        className={style("equipment-rules")}
+        aria-label="Regras internas de equipamento"
+      >
+        <EquipmentRulesAdmin
+          rules={equipmentRules}
+          save={(next) => {
+            setEquipmentRules(next);
+            write(STORAGE_EQUIPMENT_RULES, next);
+          }}
+          back={() => {
+            location.hash = "character";
+            window.scrollTo(0, 0);
+          }}
+        />
       </section>
     </Frame>
   );
