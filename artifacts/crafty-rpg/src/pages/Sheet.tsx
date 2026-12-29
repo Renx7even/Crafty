@@ -47,13 +47,9 @@ export function sheet(c: Character) {
     mp: r.derived.MP,
     bio: c.conceito,
     equipment: {
-      heavyArmor: !!c.armadura.restricted,
-      boots: r.affected.DES && !!(c.botas.heavy || c.botas.restricted),
-      weapon:
-        !r.isPureWarrior &&
-        (r.hasCleric || r.hasMonk
-          ? r.blocked
-          : r.blocked || !!c.arma.restricted),
+      heavyArmor: r.incompatibleArmor,
+      boots: r.incompatibleBoots,
+      weapon: !r.isPureWarrior && r.blocked,
       arma: c.arma.name,
       armadura: c.armadura.name,
       botas: c.botas.name,
@@ -248,56 +244,11 @@ export function Sheet({
       </div>
       <div className="panel">
         <h3>Equipamentos</h3>
-        <div className="checks">
-          {(
-            [
-              ["armadura", "heavyArmor", "Armadura pesada incompatível"],
-              ["botas", "boots", "Botas incompatíveis"],
-              ["arma", "weapon", "Arma incompatível"],
-            ] as const
-          ).map(([key, id, label]) => (
-            <label key={id} className="check">
-              <input
-                type="checkbox"
-                id={id}
-                checked={
-                  key === "arma" && (r.hasCleric || r.hasMonk)
-                    ? r.blocked
-                    : !!c[key].restricted ||
-                      (key === "arma" && r.blocked) ||
-                      (key === "botas" && !!c.botas.heavy)
-                }
-                disabled={
-                  key === "arma" && (r.hasCleric || r.hasMonk)
-                }
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  change({
-                    [key]: {
-                      ...c[key],
-                      restricted: checked,
-                      ...(key !== "arma"
-                        ? {
-                            heavy: checked,
-                            name: checked
-                              ? key === "armadura"
-                                ? "Armadura pesada"
-                                : "Botas pesadas"
-                              : "",
-                          }
-                        : {}),
-                    },
-                  });
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-        <p className="small">
-          As penalidades afetam os atributos enquanto o equipamento incompatível
-          estiver equipado. Guerreiro puro é exceção; Mixer com Guerreiro não é
-          Guerreiro puro.
+        <p className="notice" id="equipmentRules">
+          As regras são aplicadas automaticamente: armas fora do veto de Clérigo
+          ou Monge reduzem FOR e DES à metade; armadura pesada reduz RES e DES e
+          a precisão; botas pesadas reduzem RES e DES. Guerreiro puro ignora
+          penalidades de equipamento. Mixer com Guerreiro não é Guerreiro puro.
         </p>
         <details>
           <summary>Itens equipados e juramento</summary>
@@ -318,8 +269,8 @@ export function Sheet({
                   value={c[key].name}
                   onChange={(e) => {
                     const name = e.target.value;
-                    const heavy = /pesada/i.test(name);
-                    change({ [key]: { name, heavy, restricted: heavy } });
+                    const heavy = /pesad[oa]s?/i.test(name);
+                    change({ [key]: { name, heavy } });
                   }}
                 />
                 <datalist id={key + "List"}>

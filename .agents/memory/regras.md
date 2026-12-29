@@ -2,6 +2,6 @@
 name: Regras em aberto
 description: Limites da primeira versão das classes do Crafty
 ---
-Não preencher bônus ausentes. A lista de armas do Clérigo será ampliada pelo autor; os bônus do Ladino são os valores atuais, não definitivos.
-**Why:** O autor pediu explicitamente para distinguir regras fornecidas de valores provisórios.
-**How to apply:** Manter essa distinção ao atualizar as fichas e as instruções do narrador.
+Não inventar bônus de classe ausentes. Derivar incompatibilidades da combinação entre classe e equipamento; não pedir que a pessoa marque incompatibilidades manualmente. Os bônus do Ladino são o valor atualmente fornecido, não definitivo.
+**Why:** O autor pediu que as restrições de equipamento pertençam às regras de classe, como o veto de armas do Clérigo, em vez de caixas manuais.
+**How to apply:** Ao alterar fichas ou regras do narrador, aplicar as listas e exceções de classe diretamente e preservar a distinção entre regra fornecida e dado ainda ausente.
