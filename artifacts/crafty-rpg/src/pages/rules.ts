@@ -61,24 +61,6 @@ export const ATTRIBUTES: Attribute[] = [
   "CAR",
   "SORTE",
 ];
-export const WEAPON_OPTIONS = [
-  "Espada curta",
-  "Espada média",
-  "Punhal",
-  "Adaga",
-  "Revólver elemental",
-  "Cajado",
-  "Maçã",
-  "Martelo de guerra",
-  "Escudo",
-  "Arco curto",
-  "Arco longo",
-  "Chicote",
-  "Lança",
-  "Nunchakus",
-  "Manoplas de guerra",
-  "Outro",
-];
 export const CLERIC_WEAPON_OPTIONS = [
   "Espada curta",
   "Espada média",
