@@ -21,6 +21,7 @@ const defaultCharacter = (): Character => ({
   armadura: { name: "" },
   botas: { name: "" },
   capacete: { name: "" },
+  escudo: { name: "" },
   acessorio1: { name: "" },
   acessorio2: { name: "" },
   filosofia: "",
@@ -30,6 +31,7 @@ function normalizeCharacter(value: Character): Character {
   return {
     ...value,
     capacete: value.capacete ?? { name: "" },
+    escudo: value.escudo ?? { name: "" },
     acessorio1: value.acessorio1 ?? { name: "" },
     acessorio2: value.acessorio2 ?? { name: "" },
   };

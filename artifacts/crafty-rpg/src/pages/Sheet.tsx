@@ -4,6 +4,7 @@ import {
   CLASS_LIST,
   CLERIC_WEAPON_OPTIONS,
   calculate,
+  type CompatibilityStatus,
   type Character,
   type ClassName,
 } from "./rules";
@@ -15,6 +16,18 @@ const names = {
   CAR: "Carisma",
   SORTE: "Sorte",
 };
+function compatibilityText(
+  status: CompatibilityStatus,
+  slot: string,
+): string {
+  if (status === "empty") return "Sem item equipado.";
+  if (status === "unclassified")
+    return "Tipo não reconhecido; sem penalidade automática.";
+  if (status === "compatible") return "Compatível com as classes selecionadas.";
+  return slot === "arma"
+    ? "Incompatível; FOR e DES recebem penalidade."
+    : "Incompatível; RES e DES recebem penalidade.";
+}
 export const mainClass = (c: Character) =>
   c.classes.includes("Mixer") ? "Mixer" : c.classes[0] || "Guerreiro";
 export function slotsOf(c: Character) {
@@ -45,16 +58,22 @@ export function sheet(c: Character) {
     mp: r.derived.MP,
     bio: c.conceito,
     equipment: {
-      heavyArmor: r.incompatibleArmor,
+      heavyArmor: r.heavyArmor,
+      incompatibleArmor: r.incompatibleArmor,
+      incompatibleHelmet: r.incompatibleHelmet,
+      incompatibleShield: r.incompatibleShield,
       boots: r.incompatibleBoots,
       weapon: r.weaponPenalty,
       arma: c.arma.name,
       armadura: c.armadura.name,
       botas: c.botas.name,
       capacete: c.capacete?.name ?? "",
+      escudo: c.escudo?.name ?? "",
       acessorio1: c.acessorio1?.name ?? "",
       acessorio2: c.acessorio2?.name ?? "",
       precisaoReduzida: r.precisionReduced,
+      compatibility: r.compatibility,
+      permittedByClass: r.compatibilitySummary,
     },
     juramento: c.filosofia,
     permitidas: c.permitidas,
@@ -112,7 +131,16 @@ export function Sheet({
                       ? "arma fora da lista"
                       : "",
                     r.incompatibleArmor && (a === "DES" || a === "RES")
-                      ? "armadura pesada"
+                      ? "armadura incompatível"
+                      : "",
+                    r.incompatibleHelmet && (a === "DES" || a === "RES")
+                      ? "capacete incompatível"
+                      : "",
+                    r.incompatibleShield && (a === "DES" || a === "RES")
+                      ? "escudo incompatível"
+                      : "",
+                    r.precisionReduced && a === "DES"
+                      ? "armadura pesada/precisão"
                       : "",
                     r.incompatibleBoots && (a === "DES" || a === "RES")
                       ? "botas pesadas"
@@ -256,27 +284,28 @@ export function Sheet({
       <div className="panel">
         <h3>Equipamentos</h3>
         <p className="notice" id="equipmentRules">
-          Armas permitidas ao Clérigo não recebem penalidade por arma; somente
-          armas fora da lista permitida reduzem FOR e DES. Com Monge combinado,
-          só nunchakus e manoplas de guerra são permitidos, mesmo em combinação
-          com Clérigo. Armadura pesada reduz RES e DES e a precisão; botas
-          pesadas reduzem RES e DES. Guerreiro puro ignora penalidades de
-          equipamento. Mixer com apenas Guerreiro também conta como Guerreiro
-          puro.
+          Arma incompatível reduz FOR e DES. Armadura, capacete ou escudo
+          incompatível reduz RES e DES. Armadura pesada reduz DES e precisão;
+          botas pesadas reduzem RES e DES. Guerreiro puro ignora penalidades.
+          Itens sem tipo reconhecido não recebem penalidade automática.
         </p>
         <details>
           <summary>Itens equipados e juramento</summary>
+          <p className="small" id="classEquipmentCompatibility">
+            {r.compatibilitySummary}
+          </p>
           <div className="grid">
             {(
               [
-                ["arma", "Arma"],
-                ["armadura", "Armadura"],
-                ["botas", "Botas"],
-                ["capacete", "Capacete"],
-                ["acessorio1", "Acessório 1"],
-                ["acessorio2", "Acessório 2"],
+                ["arma", "Arma", r.compatibility.arma],
+                ["armadura", "Armadura", r.compatibility.armadura],
+                ["botas", "Botas", null],
+                ["capacete", "Capacete", r.compatibility.capacete],
+                ["escudo", "Escudo", r.compatibility.escudo],
+                ["acessorio1", "Acessório 1", null],
+                ["acessorio2", "Acessório 2", null],
               ] as const
-            ).map(([key, title]) => (
+            ).map(([key, title, compatibility]) => (
               <div key={key} className="field">
                 <label htmlFor={key}>{title}</label>
                 <input
@@ -289,6 +318,11 @@ export function Sheet({
                     change({ [key]: { name, heavy } });
                   }}
                 />
+                {compatibility && (c[key]?.name ?? "").trim() && (
+                  <small className="small" role="status">
+                    {compatibilityText(compatibility, key)}
+                  </small>
+                )}
               </div>
             ))}
           </div>
@@ -328,16 +362,16 @@ export function Sheet({
             DES.
           </p>
         )}
-        {r.hasWeaponVeto && c.arma.name && !r.weaponPenalty && (
+        {r.compatibility.arma === "compatible" && c.arma.name && (
           <p className="small" id="weaponStatus">
-            Arma permitida pela classe: sem penalidade por arma.
+            Arma compatível: sem penalidade por arma.
           </p>
         )}
         <h3>Atributos após penalidades</h3>
         {stats(true)}
         <p className="notice" id="penaltyMessage">
           {r.isPureWarrior
-            ? "Guerreiro puro: sem penalidades de incompatibilidade de armas, armaduras ou botas."
+            ? "Guerreiro puro: sem penalidades de incompatibilidade de equipamento."
             : "Penalidades aplicadas automaticamente conforme classe e equipamento. Os bônus de classe permanecem na ficha."}
           {r.precisionReduced ? " Precisão reduzida pela armadura pesada." : ""}
         </p>

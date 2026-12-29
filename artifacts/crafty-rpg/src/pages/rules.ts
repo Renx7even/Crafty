@@ -298,10 +298,14 @@ const classifyGearTier = (
   if (/^sem (armadura|capacete|escudo)$|^nenhuma$|^nenhum$/.test(value))
     return "none";
   if (/pesad|placa|plate|torre|tower/.test(value)) return "heavy";
-  if (/media|malha|cota|escamas|scale|chain/.test(value)) return "medium";
+  if (/media|malha|cota|escamas|scale|chain|ferro|aco|metal|bronze/.test(value))
+    return "medium";
   if (/robe|tunica|manto|tecido|pano|capuz|hood/.test(value)) return "cloth";
-  if (/leve|couro|leather|buckler|pequeno|madeira/.test(value)) return "light";
+  if (/leve|couro|leather|buckler|pequeno|madeira|coifa/.test(value))
+    return "light";
   if (slot === "escudo" && /escudo/.test(value)) return "medium";
+  if (slot === "capacete" && /capacete|elmo|helmet/.test(value))
+    return "medium";
   return null;
 };
 
@@ -345,14 +349,21 @@ function checkWeaponCompatibility(
       (item) => normalize(item) === normalize(name),
     );
   if (!allowedByCleric) return "incompatible";
-  if (!family && active.some((className) => className !== "Clérigo"))
+  if (
+    !family &&
+    active.some(
+      (className) =>
+        className !== "Clérigo" && className !== "Guerreiro",
+    )
+  )
     return "unclassified";
 
   return active.every((className) =>
     className === "Clérigo"
       ? allowedByCleric
-      : family !== null &&
-        CLASS_EQUIPMENT_RULES[className].weapons.includes(family),
+      : className === "Guerreiro" ||
+        (family !== null &&
+          CLASS_EQUIPMENT_RULES[className].weapons.includes(family)),
   )
     ? "compatible"
     : "incompatible";
@@ -369,8 +380,10 @@ function checkGearCompatibility(
   const tier = classifyGearTier(name, slot);
   if (!tier) return "unclassified";
   if (tier === "none") return "compatible";
+  const profileSlot =
+    slot === "armadura" ? "armor" : slot === "capacete" ? "helmet" : "shield";
   return active.every((className) =>
-    CLASS_EQUIPMENT_RULES[className][slot].includes(
+    CLASS_EQUIPMENT_RULES[className][profileSlot].includes(
       tier as Exclude<GearTier, "none">,
     ),
   )
@@ -391,7 +404,7 @@ export function equipmentCompatibilitySummary(
   const active = activeClasses(classes);
   if (!active.length) return "Selecione uma classe para ver as permissões.";
   if (isPureWarrior(classes))
-    return "Guerreiro puro: qualquer arma, armadura, capacete e escudo. Acessórios livres.";
+    return "Guerreiro puro: Armas: todas. Armadura: todos os tipos. Capacete: todos os tipos. Escudo: todos os tipos. Acessórios livres.";
 
   const monkCombo = active.includes("Monge") && active.length > 1;
   let weaponSummary: string;
@@ -404,8 +417,9 @@ export function equipmentCompatibilitySummary(
           if (className === "Clérigo") return true;
           const family = classifyWeapon(item);
           return (
-            family !== null &&
-            CLASS_EQUIPMENT_RULES[className].weapons.includes(family)
+            className === "Guerreiro" ||
+            (family !== null &&
+              CLASS_EQUIPMENT_RULES[className].weapons.includes(family))
           );
         }),
     );
@@ -455,51 +469,58 @@ export function calculate(character: Character) {
     const entry = CLASS_BONUSES[cls];
     if (entry) for (const attr of ATTRIBUTES) bonuses[attr] += entry[attr] ?? 0;
   }
-  const { classes, arma, armadura, botas } = character;
-  const activeClasses = classes.filter((className) => className !== "Mixer");
-  const isPureWarrior =
-    activeClasses.length === 1 && activeClasses[0] === "Guerreiro";
-  const hasMonk = classes.includes("Monge") && classes.length > 1;
+  const {
+    classes,
+    arma = { name: "" },
+    armadura = { name: "" },
+    botas = { name: "" },
+    capacete = { name: "" },
+    escudo = { name: "" },
+  } = character;
+  const active = activeClasses(classes);
+  const pureWarrior = isPureWarrior(classes);
+  const hasMonk = active.includes("Monge") && active.length > 1;
   const hasCleric = classes.includes("Clérigo");
-  const permitted = hasMonk
-    ? ["Nunchakus", "Manoplas de guerra"]
-    : hasCleric
-      ? [
-            ...CLERIC_WEAPON_OPTIONS,
-          ...(character.permitidas ?? "")
-            .split(",")
-            .map((x) => x.trim())
-            .filter(Boolean),
-        ]
-      : null;
-  const blocked =
-    !!arma.name &&
-    !!permitted &&
-    !permitted.some((x) => normalizeWeapon(x) === normalizeWeapon(arma.name));
-  const weaponPenalty = !isPureWarrior && (hasCleric || hasMonk) && blocked;
+  const compatibility = {
+    arma: checkWeaponCompatibility(arma.name, classes, character.permitidas),
+    armadura: checkGearCompatibility(armadura.name, "armadura", classes),
+    capacete: checkGearCompatibility(capacete.name, "capacete", classes),
+    escudo: checkGearCompatibility(escudo.name, "escudo", classes),
+  };
+  const blocked = compatibility.arma === "incompatible";
+  const weaponPenalty = blocked && !pureWarrior;
   const heavyArmor =
     !!armadura.name &&
     armadura.name !== "Sem armadura" &&
-    (armadura.heavy === true || /pesad[oa]s?/i.test(armadura.name));
+    (armadura.heavy === true ||
+      classifyGearTier(armadura.name, "armadura") === "heavy");
   const heavyBoots =
     botas.heavy === true || /pesad[oa]s?/i.test(botas.name);
-  const incompatibleArmor = heavyArmor && !isPureWarrior;
-  const incompatibleBoots = heavyBoots && !isPureWarrior;
-  const precisionReduced = heavyArmor && !isPureWarrior;
+  const incompatibleArmor = compatibility.armadura === "incompatible";
+  const incompatibleHelmet = compatibility.capacete === "incompatible";
+  const incompatibleShield = compatibility.escudo === "incompatible";
+  const incompatibleProtection =
+    !pureWarrior &&
+    (incompatibleArmor || incompatibleHelmet || incompatibleShield);
+  const incompatibleBoots = heavyBoots && !pureWarrior;
+  const precisionReduced = heavyArmor && !pureWarrior;
   const totals = emptyAttributes(),
     finalStats = emptyAttributes();
-  // Only a weapon outside the active class's permitted list causes a weapon penalty.
   const affected: Record<Attribute, boolean> = {
     FOR: weaponPenalty,
     INT: false,
-    DES: weaponPenalty || incompatibleArmor || incompatibleBoots,
-    RES: incompatibleArmor || incompatibleBoots,
+    DES:
+      weaponPenalty ||
+      incompatibleProtection ||
+      incompatibleBoots ||
+      precisionReduced,
+    RES: incompatibleProtection || incompatibleBoots,
     CAR: false,
     SORTE: false,
   };
   for (const a of ATTRIBUTES) {
     totals[a] = character.atributosBase[a] + bonuses[a];
-    affected[a] = !isPureWarrior && affected[a];
+    affected[a] = !pureWarrior && affected[a];
     finalStats[a] = affected[a] ? Math.floor(totals[a] / 2) : totals[a];
   }
   const derived = {
@@ -514,16 +535,22 @@ export function calculate(character: Character) {
     finalStats,
     derived,
     capacity: 3 + 2 * totals.FOR,
-    isPureWarrior,
+    isPureWarrior: pureWarrior,
     hasMonk,
     hasCleric,
     blocked,
     weaponPenalty,
-    hasWeaponVeto: !!permitted,
+    compatibility,
+    compatibilitySummary: equipmentCompatibilitySummary(
+      classes,
+      character.permitidas,
+    ),
     precisionReduced,
     heavyArmor,
     heavyBoots,
     incompatibleArmor,
+    incompatibleHelmet,
+    incompatibleShield,
     incompatibleBoots,
   };
 }
