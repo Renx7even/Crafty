@@ -70,9 +70,33 @@ export const WEAPON_OPTIONS = [
   "Espada média",
   "Punhal",
   "Adaga",
+  "Revólver elemental",
+  "Cajado",
+  "Maçã",
+  "Martelo de guerra",
+  "Escudo",
+  "Arco curto",
+  "Arco longo",
+  "Chicote",
+  "Lança",
   "Nunchakus",
   "Manoplas de guerra",
   "Outro",
+];
+export const CLERIC_WEAPON_OPTIONS = [
+  "Espada curta",
+  "Espada média",
+  "Punhal",
+  "Adaga",
+  "Revólver elemental",
+  "Cajado",
+  "Maçã",
+  "Martelo de guerra",
+  "Escudo",
+  "Arco curto",
+  "Arco longo",
+  "Chicote",
+  "Lança",
 ];
 export const ARMOR_OPTIONS = [
   "Sem armadura",
@@ -90,6 +114,14 @@ export const emptyAttributes = (): Attributes => ({
   CAR: 0,
   SORTE: 0,
 });
+const normalizeWeapon = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .toLocaleLowerCase("pt-BR")
+    .replace(/\s+/g, " ");
+
 export function calculate(character: Character) {
   const bonuses = emptyAttributes();
   for (const cls of character.classes) {
@@ -101,10 +133,10 @@ export function calculate(character: Character) {
   const hasMonk = classes.includes("Monge") && classes.length > 1;
   const hasCleric = classes.includes("Clérigo");
   const permitted = hasMonk
-    ? WEAPON_OPTIONS.slice(4, 6)
+    ? ["Nunchakus", "Manoplas de guerra"]
     : hasCleric
       ? [
-          ...WEAPON_OPTIONS.slice(0, 4),
+            ...CLERIC_WEAPON_OPTIONS,
           ...(character.permitidas ?? "")
             .split(",")
             .map((x) => x.trim())
@@ -114,7 +146,7 @@ export function calculate(character: Character) {
   const blocked =
     !!arma.name &&
     !!permitted &&
-    !permitted.some((x) => x.toLowerCase() === arma.name.toLowerCase());
+    !permitted.some((x) => normalizeWeapon(x) === normalizeWeapon(arma.name));
   const armor = !!armadura.name && armadura.name !== "Sem armadura";
   const precisionReduced =
     !isPureWarrior &&
@@ -123,8 +155,11 @@ export function calculate(character: Character) {
   const heavyBoots = botas.heavy ?? botas.name.includes("pesadas");
   const totals = emptyAttributes(),
     finalStats = emptyAttributes();
-  const weapon = blocked || !!arma.restricted,
-    boots = !!(botas.restricted || heavyBoots);
+  // Clérigo and Monge use class-specific weapon vetoes. A weapon on their
+  // permitted list must never be treated as generically incompatible.
+  const weapon =
+    hasCleric || hasMonk ? blocked : blocked || !!arma.restricted;
+  const boots = !!(botas.restricted || heavyBoots);
   const affected: Record<Attribute, boolean> = {
     FOR: weapon,
     INT: false,

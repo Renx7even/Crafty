@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ATTRIBUTES,
   CLASS_LIST,
+  CLERIC_WEAPON_OPTIONS,
   WEAPON_OPTIONS,
   ARMOR_OPTIONS,
   BOOTS_OPTIONS,
@@ -48,7 +49,11 @@ export function sheet(c: Character) {
     equipment: {
       heavyArmor: !!c.armadura.restricted,
       boots: r.affected.DES && !!(c.botas.heavy || c.botas.restricted),
-      weapon: r.blocked || !!c.arma.restricted,
+      weapon:
+        !r.isPureWarrior &&
+        (r.hasCleric || r.hasMonk
+          ? r.blocked
+          : r.blocked || !!c.arma.restricted),
       arma: c.arma.name,
       armadura: c.armadura.name,
       botas: c.botas.name,
@@ -256,11 +261,15 @@ export function Sheet({
                 type="checkbox"
                 id={id}
                 checked={
-                  !!c[key].restricted ||
-                  (key === "arma" && r.blocked) ||
-                  (key === "botas" && !!c.botas.heavy)
+                  key === "arma" && (r.hasCleric || r.hasMonk)
+                    ? r.blocked
+                    : !!c[key].restricted ||
+                      (key === "arma" && r.blocked) ||
+                      (key === "botas" && !!c.botas.heavy)
                 }
-                disabled={key === "arma" && r.blocked}
+                disabled={
+                  key === "arma" && (r.hasCleric || r.hasMonk)
+                }
                 onChange={(e) => {
                   const checked = e.target.checked;
                   change({
@@ -326,8 +335,8 @@ export function Sheet({
           {r.hasCleric && (
             <>
               <p>
-                Juramento do Clérigo: espada curta, espada média, punhal e
-                adaga.
+                Juramento do Clérigo:{" "}
+                {CLERIC_WEAPON_OPTIONS.join(", ").toLowerCase()}.
               </p>
               <label>
                 Filosofia
