@@ -51,6 +51,9 @@ export function sheet(c: Character) {
       arma: c.arma.name,
       armadura: c.armadura.name,
       botas: c.botas.name,
+      capacete: c.capacete?.name ?? "",
+      acessorio1: c.acessorio1?.name ?? "",
+      acessorio2: c.acessorio2?.name ?? "",
       precisaoReduzida: r.precisionReduced,
     },
     juramento: c.filosofia,
@@ -269,6 +272,9 @@ export function Sheet({
                 ["arma", "Arma"],
                 ["armadura", "Armadura"],
                 ["botas", "Botas"],
+                ["capacete", "Capacete"],
+                ["acessorio1", "Acessório 1"],
+                ["acessorio2", "Acessório 2"],
               ] as const
             ).map(([key, title]) => (
               <div key={key} className="field">
@@ -276,7 +282,7 @@ export function Sheet({
                 <input
                   id={key}
                   maxLength={60}
-                  value={c[key].name}
+                  value={c[key]?.name ?? ""}
                   onChange={(e) => {
                     const name = e.target.value;
                     const heavy = /pesad[oa]s?/i.test(name);
