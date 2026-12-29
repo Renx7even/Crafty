@@ -12,7 +12,6 @@ import {
 
 const router: IRouter = Router();
 
-const provider = "API compatível com OpenAI";
 const apiKey = process.env.CRAFTY_AI_API_KEY?.trim();
 
 const SYSTEM_PROMPT = `Você é o Mestre de Jogo do Crafty, um RPG narrativo. Conduza uma aventura interativa em português brasileiro: descreva cenas concretas, personagens e consequências; deixe espaço para as escolhas do jogador; use o contexto e as regras da ficha recebida. Não responda como um chatbot genérico nem assuma ações pelo personagem.
@@ -108,7 +107,23 @@ function getClient(baseURL: string): OpenAI {
       globalThis.fetch(input, { ...init, redirect: "error" }),
   });
 }
+async function discoverModel(client: OpenAI): Promise<string> {
+  const response = await client.models.list();
+  const model = response.data.find(
+    (entry) => typeof entry.id === "string" && entry.id.trim(),
+  )?.id;
+  if (!model)
+    throw new Error(
+      "A API não listou modelos. Ela precisa oferecer o endpoint OpenAI compatível /models.",
+    );
+  return model;
+}
 function providerFailure(error: unknown): { status: number; message: string } {
+  if (
+    error instanceof Error &&
+    error.message.includes("não listou modelos")
+  )
+    return { status: 502, message: error.message };
   const status = error instanceof OpenAI.APIError ? error.status : undefined;
   if (status === 401 || status === 403)
     return {
@@ -118,7 +133,8 @@ function providerFailure(error: unknown): { status: number; message: string } {
   if (status === 404)
     return {
       status: 502,
-      message: "A API não encontrou esse modelo ou o caminho informado.",
+      message:
+        "A API não encontrou o caminho. Ela precisa oferecer /models e /chat/completions compatíveis com OpenAI.",
     };
   if (status === 400)
     return {
@@ -129,7 +145,7 @@ function providerFailure(error: unknown): { status: number; message: string } {
   return {
     status: 502,
     message:
-      "Não foi possível conectar. Confira HTTPS, endpoint, modelo e compatibilidade OpenAI.",
+      "Não foi possível conectar. Confira HTTPS e se a API oferece /models e chat completions compatíveis com OpenAI.",
   };
 }
 
@@ -137,11 +153,8 @@ router.get("/crafty/status", (_req, res) => {
   res.json(
     GetCraftyStatusResponse.parse({
       configured: configured(),
-      provider,
-      model: "",
-      supportedModels: [],
       setupMessage: configured()
-        ? "Chave de API configurada no servidor. Informe a URL e o identificador do modelo."
+        ? "Chave de API configurada no servidor. Informe a URL da API."
         : "Cadastre CRAFTY_AI_API_KEY em Secrets para habilitar conexões de API.",
     }),
   );
@@ -163,11 +176,7 @@ router.post("/crafty/chat", async (req, res) => {
     return;
   }
 
-  const { messages, characterContext, model, apiEndpoint } = parsed.data;
-  if (!model.trim()) {
-    res.status(400).json({ error: "Informe o identificador exato do modelo." });
-    return;
-  }
+  const { messages, characterContext, apiEndpoint } = parsed.data;
   let endpoint: string;
   try {
     endpoint = await normalizeEndpoint(apiEndpoint);
@@ -188,8 +197,11 @@ router.post("/crafty/chat", async (req, res) => {
   while (size > 20000 && recentMessages.length > 1)
     size -= recentMessages.shift()!.content.length;
 
+  let model = "";
   try {
-    const response = await getClient(endpoint).chat.completions.create({
+    const client = getClient(endpoint);
+    model = await discoverModel(client);
+    const response = await client.chat.completions.create({
       model,
       max_tokens: 8192,
       messages: [
@@ -223,7 +235,7 @@ router.post("/crafty/chat", async (req, res) => {
     res.json(
       SendCraftyMessageResponse.parse({
         content,
-        provider,
+        provider: "API compatível com OpenAI",
         model,
       }),
     );
@@ -243,7 +255,7 @@ router.post("/crafty/chat", async (req, res) => {
 router.post("/crafty/test-connection", async (req, res): Promise<void> => {
   const parsed = TestCraftyConnectionBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Informe endpoint e identificador do modelo." });
+    res.status(400).json({ error: "Informe o endereço da API." });
     return;
   }
   if (!configured()) {
@@ -253,11 +265,7 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
     return;
   }
 
-  const { apiEndpoint, model } = parsed.data;
-  if (!model.trim()) {
-    res.status(400).json({ error: "Informe o identificador exato do modelo." });
-    return;
-  }
+  const { apiEndpoint } = parsed.data;
   let endpoint: string;
   try {
     endpoint = await normalizeEndpoint(apiEndpoint);
@@ -271,8 +279,11 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
     return;
   }
 
+  let model = "";
   try {
-    const response = await getClient(endpoint).chat.completions.create({
+    const client = getClient(endpoint);
+    model = await discoverModel(client);
+    const response = await client.chat.completions.create({
       model,
       max_tokens: 8,
       messages: [{ role: "user", content: "Responda apenas: OK." }],
@@ -288,7 +299,7 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
       TestCraftyConnectionResponse.parse({
         ok: true,
         model,
-        message: `Conexão funcionando com o modelo ${model}.`,
+        message: `Conexão funcionando. Modelo selecionado automaticamente: ${model}.`,
       }),
     );
   } catch (error) {

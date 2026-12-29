@@ -87,7 +87,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CraftyConnectionTest"
         "400":
-          description: Endpoint ou modelo inválido
+          description: Endpoint inválido
           content:
             application/json:
               schema:
@@ -118,21 +118,10 @@ components:
       properties:
         configured:
           type: boolean
-        provider:
-          type: string
-        model:
-          type: string
-        supportedModels:
-          type: array
-          items:
-            type: string
         setupMessage:
           type: ["string", "null"]
       required:
         - configured
-        - provider
-        - model
-        - supportedModels
         - setupMessage
     NarrativeChatInput:
       type: object
@@ -146,17 +135,12 @@ components:
         characterContext:
           type: string
           maxLength: 5000
-        model:
-          type: string
-          minLength: 1
-          maxLength: 200
         apiEndpoint:
           type: string
           format: uri
           maxLength: 500
       required:
         - messages
-        - model
         - apiEndpoint
     CraftyConnectionInput:
       type: object
@@ -165,11 +149,7 @@ components:
           type: string
           format: uri
           maxLength: 500
-        model:
-          type: string
-          minLength: 1
-          maxLength: 200
-      required: [apiEndpoint, model]
+      required: [apiEndpoint]
     CraftyConnectionTest:
       type: object
       properties:
