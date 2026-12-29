@@ -125,7 +125,9 @@ export function calculate(character: Character) {
     if (entry) for (const attr of ATTRIBUTES) bonuses[attr] += entry[attr] ?? 0;
   }
   const { classes, arma, armadura, botas } = character;
-  const isPureWarrior = classes.length === 1 && classes.includes("Guerreiro");
+  const activeClasses = classes.filter((className) => className !== "Mixer");
+  const isPureWarrior =
+    activeClasses.length === 1 && activeClasses[0] === "Guerreiro";
   const hasMonk = classes.includes("Monge") && classes.length > 1;
   const hasCleric = classes.includes("Clérigo");
   const permitted = hasMonk

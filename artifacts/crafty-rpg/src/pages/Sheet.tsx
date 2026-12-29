@@ -42,6 +42,7 @@ export function sheet(c: Character) {
     bonuses: r.bonuses,
     final: r.totals,
     after: r.finalStats,
+    guerreiroPuro: r.isPureWarrior,
     hp: r.derived.HP,
     sp: r.derived.SP,
     mp: r.derived.MP,
