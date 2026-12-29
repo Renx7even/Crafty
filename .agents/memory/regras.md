@@ -2,6 +2,6 @@
 name: Regras em aberto
 description: Limites da primeira versão das classes do Crafty
 ---
-Não inventar bônus de classe ausentes. O autor delegou a matriz de compatibilidade de equipamento para ser inspirada em arquétipos de fantasia/Final Fantasy. Guerreiro com Mixer e sem outra classe continua sendo Guerreiro puro; Mixer não conta como classe adicional para essa exceção. Os bônus do Ladino são o valor atualmente fornecido, não definitivo.
-**Why:** O autor pediu regras de equipamento ligadas às classes, sem seletores manuais de incompatibilidade, e deixou essa matriz a nosso critério.
-**How to apply:** Manter arma, armadura, capacete, escudo, botas e acessórios como texto livre. Preservar a lista explícita de armas do Clérigo e a exceção de armas do Monge combinado. Não punir nomes que o classificador não reconhece; não alterar bônus de classe ainda não fornecidos.
+Não inventar bônus de classe ausentes nem novas incompatibilidades. Uma compatibilidade cadastrada permite o item; somente uma incompatibilidade explicitamente cadastrada bloqueia e aciona a penalidade mapeada. Regra ausente, categoria omitida ou item não reconhecido é neutro. Guerreiro + Mixer, sem outra classe, continua puro. O veto de armas do Clérigo e a exceção do Monge combinado permanecem explícitos.
+**Why:** O autor pediu que as regras por classe fiquem numa área avançada escondida e que a ficha só penalize equipamentos realmente proibidos, sem inferir restrições pela ausência numa lista.
+**How to apply:** Manter dados de compatibilidade separados da função que aplica penalidades; somar bônus antes. Preservar texto livre para arma, armadura, botas, capacete, escudo e acessórios. Não inventar penalidades de atributos para slots sem efeito definido.

@@ -2,8 +2,8 @@ import { useState } from "react";
 import {
   ATTRIBUTES,
   CLASS_LIST,
-  CLERIC_WEAPON_OPTIONS,
   calculate,
+  type EquipmentRules,
   type CompatibilityStatus,
   type Character,
   type ClassName,
@@ -21,12 +21,15 @@ function compatibilityText(
   slot: string,
 ): string {
   if (status === "empty") return "Sem item equipado.";
+  if (status === "neutral")
+    return "Sem regra explícita para este item; nenhuma penalidade.";
   if (status === "unclassified")
-    return "Tipo não reconhecido; sem penalidade automática.";
+    return "Tipo não reconhecido; nenhuma penalidade automática.";
   if (status === "compatible") return "Compatível com as classes selecionadas.";
-  return slot === "arma"
-    ? "Incompatível; FOR e DES recebem penalidade."
-    : "Incompatível; RES e DES recebem penalidade.";
+  if (slot === "arma") return "Incompatível; FOR e DES recebem penalidade.";
+  if (["armadura", "capacete", "escudo", "botas"].includes(slot))
+    return "Incompatível; RES e DES recebem penalidade.";
+  return "Incompatível pela regra cadastrada; sem penalidade de atributo definida.";
 }
 export const mainClass = (c: Character) =>
   c.classes.includes("Mixer") ? "Mixer" : c.classes[0] || "Guerreiro";
@@ -42,8 +45,8 @@ export function slotsOf(c: Character) {
     ])
   );
 }
-export function sheet(c: Character) {
-  const r = calculate(c);
+export function sheet(c: Character, rules?: EquipmentRules) {
+  const r = calculate(c, rules);
   return {
     name: c.nome,
     mainClass: mainClass(c),
@@ -73,10 +76,8 @@ export function sheet(c: Character) {
       acessorio2: c.acessorio2?.name ?? "",
       precisaoReduzida: r.precisionReduced,
       compatibility: r.compatibility,
-      permittedByClass: r.compatibilitySummary,
     },
     juramento: c.filosofia,
-    permitidas: c.permitidas,
     inventory: Array.from(
       { length: r.capacity },
       (_, i) => slotsOf(c)[i] || "",
@@ -89,15 +90,17 @@ export function Sheet({
   create,
   save,
   busy,
+  rules,
 }: {
   c: Character;
   update: (patch: Partial<Character>) => void;
   create: () => void;
   save: () => boolean;
   busy: boolean;
+  rules: EquipmentRules;
 }) {
   const [notice, setNotice] = useState("");
-  const r = calculate(c);
+  const r = calculate(c, rules);
   const cls = mainClass(c);
   const sum = Object.values(c.atributosBase).reduce((a, b) => a + b, 0);
   const slots = slotsOf(c);
@@ -143,7 +146,7 @@ export function Sheet({
                       ? "armadura pesada/precisão"
                       : "",
                     r.incompatibleBoots && (a === "DES" || a === "RES")
-                      ? "botas pesadas"
+                      ? "botas incompatíveis"
                       : "",
                   ]
                     .filter(Boolean)
@@ -284,26 +287,21 @@ export function Sheet({
       <div className="panel">
         <h3>Equipamentos</h3>
         <p className="notice" id="equipmentRules">
-          Arma incompatível reduz FOR e DES. Armadura, capacete ou escudo
-          incompatível reduz RES e DES. Armadura pesada reduz DES e precisão;
-          botas pesadas reduzem RES e DES. Guerreiro puro ignora penalidades.
-          Itens sem tipo reconhecido não recebem penalidade automática.
+          Penalidades só são aplicadas quando o item equipado está marcado como
+          incompatível nas regras da classe. Itens sem regra permanecem neutros.
         </p>
         <details>
           <summary>Itens equipados e juramento</summary>
-          <p className="small" id="classEquipmentCompatibility">
-            {r.compatibilitySummary}
-          </p>
           <div className="grid">
             {(
               [
                 ["arma", "Arma", r.compatibility.arma],
                 ["armadura", "Armadura", r.compatibility.armadura],
-                ["botas", "Botas", null],
+                ["botas", "Botas", r.compatibility.botas],
                 ["capacete", "Capacete", r.compatibility.capacete],
                 ["escudo", "Escudo", r.compatibility.escudo],
-                ["acessorio1", "Acessório 1", null],
-                ["acessorio2", "Acessório 2", null],
+                ["acessorio1", "Acessório 1", r.compatibility.acessorio1],
+                ["acessorio2", "Acessório 2", r.compatibility.acessorio2],
               ] as const
             ).map(([key, title, compatibility]) => (
               <div key={key} className="field">
@@ -328,10 +326,6 @@ export function Sheet({
           </div>
           {r.hasCleric && (
             <>
-              <p>
-                Juramento do Clérigo:{" "}
-                {CLERIC_WEAPON_OPTIONS.join(", ").toLowerCase()}.
-              </p>
               <label>
                 Filosofia
                 <input
@@ -340,26 +334,12 @@ export function Sheet({
                   onChange={(e) => change({ filosofia: e.target.value })}
                 />
               </label>
-              <label>
-                Outras armas permitidas, separadas por vírgula
-                <input
-                  maxLength={180}
-                  value={c.permitidas ?? ""}
-                  onChange={(e) => change({ permitidas: e.target.value })}
-                />
-              </label>
             </>
           )}
         </details>
-        {r.hasMonk && (
-          <p className="small">
-            Monge combinado: apenas nunchakus e manoplas de guerra.
-          </p>
-        )}
         {r.weaponPenalty && (
           <p className="notice">
-            Arma fora da lista permitida; penalidade de arma aplicada a FOR e
-            DES.
+            Arma explicitamente incompatível; penalidade aplicada a FOR e DES.
           </p>
         )}
         {r.compatibility.arma === "compatible" && c.arma.name && (
@@ -372,7 +352,9 @@ export function Sheet({
         <p className="notice" id="penaltyMessage">
           {r.isPureWarrior
             ? "Guerreiro puro: sem penalidades de incompatibilidade de equipamento."
-            : "Penalidades aplicadas automaticamente conforme classe e equipamento. Os bônus de classe permanecem na ficha."}
+            : Object.values(r.affected).some(Boolean)
+              ? "Penalidades aplicadas pelos itens explicitamente incompatíveis. Os bônus de classe permanecem na ficha."
+              : "Nenhuma penalidade: nenhum item incompatível foi encontrado."}
           {r.precisionReduced ? " Precisão reduzida pela armadura pesada." : ""}
         </p>
       </div>
