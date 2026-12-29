@@ -49,7 +49,7 @@ export function sheet(c: Character) {
     equipment: {
       heavyArmor: r.incompatibleArmor,
       boots: r.incompatibleBoots,
-      weapon: !r.isPureWarrior && r.blocked,
+      weapon: r.weaponPenalty,
       arma: c.arma.name,
       armadura: c.armadura.name,
       botas: c.botas.name,
@@ -106,9 +106,19 @@ export function Sheet({
             <strong>{after ? r.finalStats[a] : r.totals[a]}</strong>
             <small>
               {after
-                ? r.affected[a]
-                  ? "Penalidade de 50%"
-                  : "Sem penalidade"
+                ? [
+                    r.weaponPenalty && (a === "FOR" || a === "DES")
+                      ? "arma fora da lista"
+                      : "",
+                    r.incompatibleArmor && (a === "DES" || a === "RES")
+                      ? "armadura pesada"
+                      : "",
+                    r.incompatibleBoots && (a === "DES" || a === "RES")
+                      ? "botas pesadas"
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" + ") || "Sem penalidade"
                 : `Base ${c.atributosBase[a]} + bônus ${r.bonuses[a]}`}
             </small>
           </div>
@@ -245,11 +255,13 @@ export function Sheet({
       <div className="panel">
         <h3>Equipamentos</h3>
         <p className="notice" id="equipmentRules">
-          As regras são aplicadas automaticamente: armas fora do veto de Clérigo
-          ou Monge reduzem FOR e DES à metade; armadura pesada reduz RES e DES e
-          a precisão; botas pesadas reduzem RES e DES. Guerreiro puro ignora
-          penalidades de equipamento. Mixer com apenas Guerreiro também conta
-          como Guerreiro puro.
+          Armas permitidas ao Clérigo não recebem penalidade por arma; somente
+          armas fora da lista permitida reduzem FOR e DES. Com Monge combinado,
+          só nunchakus e manoplas de guerra são permitidos, mesmo em combinação
+          com Clérigo. Armadura pesada reduz RES e DES e a precisão; botas
+          pesadas reduzem RES e DES. Guerreiro puro ignora penalidades de
+          equipamento. Mixer com apenas Guerreiro também conta como Guerreiro
+          puro.
         </p>
         <details>
           <summary>Itens equipados e juramento</summary>
@@ -316,9 +328,15 @@ export function Sheet({
             Monge combinado: apenas nunchakus e manoplas de guerra.
           </p>
         )}
-        {r.blocked && (
+        {r.weaponPenalty && (
           <p className="notice">
-            Arma proibida pela combinação ou pelo juramento.
+            Arma fora da lista permitida; penalidade de arma aplicada a FOR e
+            DES.
+          </p>
+        )}
+        {r.hasWeaponVeto && c.arma.name && !r.weaponPenalty && (
+          <p className="small" id="weaponStatus">
+            Arma permitida pela classe: sem penalidade por arma.
           </p>
         )}
         <h3>Atributos após penalidades</h3>
