@@ -48,6 +48,9 @@ export type Character = {
   arma: Equipment;
   armadura: Equipment;
   botas: Equipment;
+  capacete: Equipment;
+  acessorio1: Equipment;
+  acessorio2: Equipment;
   filosofia: string;
   permitidas?: string;
   slots?: string[];

@@ -20,9 +20,20 @@ const defaultCharacter = (): Character => ({
   arma: { name: "" },
   armadura: { name: "" },
   botas: { name: "" },
+  capacete: { name: "" },
+  acessorio1: { name: "" },
+  acessorio2: { name: "" },
   filosofia: "",
   inventory: [],
 });
+function normalizeCharacter(value: Character): Character {
+  return {
+    ...value,
+    capacete: value.capacete ?? { name: "" },
+    acessorio1: value.acessorio1 ?? { name: "" },
+    acessorio2: value.acessorio2 ?? { name: "" },
+  };
+}
 const readStorage = <T,>(key: string, fallback: T): T => {
   try {
     const value = localStorage.getItem(key);
@@ -36,7 +47,7 @@ type Roster = { active: string; names: Record<string, string> };
 const suffix = (id: string) => (id === "original" ? "" : "." + id);
 const charKey = (id: string) => STORAGE_CHARACTER + suffix(id);
 function load(id: string) {
-  const c = readStorage(charKey(id), defaultCharacter());
+  const c = normalizeCharacter(readStorage(charKey(id), defaultCharacter()));
   if (!c.classes.length) c.classes = ["Guerreiro"];
   return c;
 }
@@ -67,7 +78,7 @@ export default function CraftyPage() {
   );
   const [c, setC] = useState(() => load(roster.active));
   const [draft, setDraft] = useState<Character>(() =>
-    readStorage("crafty.draft", c),
+    normalizeCharacter(readStorage("crafty.draft", c)),
   );
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
@@ -107,7 +118,7 @@ export default function CraftyPage() {
   }
   function select(id: string, saved?: Character) {
     if (busy || failed) return false;
-    const next = saved ?? load(id);
+    const next = saved ? normalizeCharacter(saved) : load(id);
     const list = {
       active: id,
       names: { ...roster.names, ...(saved ? { [id]: saved.nome } : {}) },
