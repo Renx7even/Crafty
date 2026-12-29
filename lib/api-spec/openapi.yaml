@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: crafty
+    description: Chat narrativo e estado do assistente Crafty
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /crafty/status:
+    get:
+      operationId: getCraftyStatus
+      tags: [crafty]
+      summary: Verifica a configuração do assistente narrativo
+      responses:
+        "200":
+          description: Estado seguro do provedor, sem expor credenciais
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CraftyAiStatus"
+  /crafty/chat:
+    post:
+      operationId: sendCraftyMessage
+      tags: [crafty]
+      summary: Gera a próxima resposta da narrativa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NarrativeChatInput"
+      responses:
+        "200":
+          description: Resposta narrativa gerada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NarrativeChatResponse"
+        "400":
+          description: Mensagem ou modelo inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Provedor de IA não configurado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    CraftyAiStatus:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        provider:
+          type: string
+        model:
+          type: string
+        supportedModels:
+          type: array
+          items:
+            type: string
+        setupMessage:
+          type: ["string", "null"]
+      required:
+        - configured
+        - provider
+        - model
+        - supportedModels
+        - setupMessage
+    NarrativeChatInput:
+      type: object
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/NarrativeMessage"
+        characterContext:
+          type: string
+          maxLength: 5000
+        model:
+          type: string
+          maxLength: 120
+      required:
+        - messages
+    NarrativeMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+        - role
+        - content
+    NarrativeChatResponse:
+      type: object
+      properties:
+        content:
+          type: string
+        provider:
+          type: string
+        model:
+          type: string
+      required:
+        - content
+        - provider
+        - model
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
