@@ -23,12 +23,17 @@ const STORAGE_EQUIPMENT_RULES = "crafty.equipment-rules.v1";
 const STORAGE_AI_CONNECTION = "crafty.ai-connection.v1";
 type AiConnection = { apiEndpoint: string; model: string };
 const UNRESTRICTED_ENDPOINT = "https://unrestricted.gg/v1";
+const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1";
 const UNRESTRICTED_MODEL_IDS = [
   "unrestricted",
   "unrestricted-fast",
   "deepseek-flash-v1214-unrestricted",
   "deepseek-flash-v1214-unrestricted-fast",
 ];
+function isFreeOpenRouterModel(model: string): boolean {
+  const id = model.trim();
+  return id === "openrouter/free" || (id.endsWith(":free") && id.length > 5);
+}
 const defaultCharacter = (): Character => ({
   id: crypto.randomUUID(),
   nome: "",
@@ -157,9 +162,11 @@ export default function CraftyPage() {
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [connectionVerified, setConnectionVerified] = useState(false);
   const [providerPreset, setProviderPreset] = useState(
-    connection.apiEndpoint === UNRESTRICTED_ENDPOINT
-      ? "unrestricted"
-      : "custom",
+    connection.apiEndpoint === OPENROUTER_ENDPOINT
+      ? "openrouter"
+      : connection.apiEndpoint === UNRESTRICTED_ENDPOINT
+        ? "unrestricted"
+        : "custom",
   );
   const [feedback, setFeedback] = useState("");
   const test = useTestCraftyConnection();
@@ -169,12 +176,19 @@ export default function CraftyPage() {
   const currentKeyConfigured =
     currentHost === "unrestricted.gg"
       ? ai?.unrestrictedKeyConfigured
-      : ai?.customKeyConfigured;
+      : currentHost === "openrouter.ai"
+        ? false
+        : ai?.customKeyConfigured;
   const draftHost = endpointHost(connectionDraft.apiEndpoint);
+  const openRouterModelAllowed =
+    draftHost !== "openrouter.ai" ||
+    isFreeOpenRouterModel(connectionDraft.model);
   const draftKeyConfigured =
     draftHost === "unrestricted.gg"
       ? ai?.unrestrictedKeyConfigured
-      : ai?.customKeyConfigured;
+      : draftHost === "openrouter.ai"
+        ? false
+        : ai?.customKeyConfigured;
   const unchangedConnection =
     connection.apiEndpoint.trim() === connectionDraft.apiEndpoint.trim() &&
     connection.model.trim() === connectionDraft.model.trim();
@@ -424,11 +438,20 @@ export default function CraftyPage() {
                     setApiKeyDraft("");
                     setConnectionVerified(false);
                     setFeedback("");
+                  } else if (preset === "openrouter") {
+                    setConnectionDraft({
+                      apiEndpoint: OPENROUTER_ENDPOINT,
+                      model: "openrouter/free",
+                    });
+                    setApiKeyDraft("");
+                    setConnectionVerified(false);
+                    setFeedback("");
                   }
                 }}
               >
                 <option value="custom">Outro endpoint compatível</option>
                 <option value="unrestricted">Unrestricted.gg</option>
+                <option value="openrouter">OpenRouter</option>
               </select>
               <small className="small">
                 O preset preenche a URL oficial e um modelo documentado; você
@@ -464,9 +487,9 @@ export default function CraftyPage() {
                 }}
               />
               <small className="small">
-                Unrestricted.gg usa https://unrestricted.gg/v1. Para outros
-                serviços, cole a URL base ou a URL completa terminada em
-                /chat/completions.
+                {draftHost === "openrouter.ai"
+                  ? "OpenRouter usa https://openrouter.ai/api/v1."
+                  : "Unrestricted.gg usa https://unrestricted.gg/v1. Para outros serviços, cole a URL base ou a URL completa terminada em /chat/completions."}
               </small>
             </div>
             <div className="field">
@@ -489,15 +512,21 @@ export default function CraftyPage() {
               />
               <small className="small">
                 Enviada ao servidor somente ao testar ou conversar. O Crafty
-                mantém a chave apenas nesta aba e nunca a salva. Se deixar
-                vazio, pode usar uma Secret de servidor como alternativa.
+                mantém a chave apenas nesta aba e nunca a salva.
+                {draftHost === "openrouter.ai"
+                  ? " Para OpenRouter, preencha este campo; Secrets não são usados."
+                  : " Se deixar vazio, pode usar uma Secret de servidor como alternativa."}
               </small>
             </div>
             <div className="field">
               <label htmlFor="apiModel">Modelo</label>
               <input
                 id="apiModel"
-                list="unrestrictedModelIds"
+                list={
+                  draftHost === "openrouter.ai"
+                    ? "openRouterModelIds"
+                    : "unrestrictedModelIds"
+                }
                 maxLength={200}
                 autoCapitalize="none"
                 autoCorrect="off"
@@ -513,45 +542,83 @@ export default function CraftyPage() {
                   setFeedback("");
                 }}
               />
-              <datalist id="unrestrictedModelIds">
-                {UNRESTRICTED_MODEL_IDS.map((modelId) => (
-                  <option key={modelId} value={modelId} />
-                ))}
-              </datalist>
+              {draftHost === "openrouter.ai" ? (
+                <datalist id="openRouterModelIds">
+                  <option value="openrouter/free" />
+                </datalist>
+              ) : (
+                <datalist id="unrestrictedModelIds">
+                  {UNRESTRICTED_MODEL_IDS.map((modelId) => (
+                    <option key={modelId} value={modelId} />
+                  ))}
+                </datalist>
+              )}
               <small className="small">
-                IDs sugeridos pela{" "}
-                <a
-                  href="https://unrestricted.gg/api"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  documentação da API
-                </a>{" "}
-                e pelo{" "}
-                <a
-                  href="https://unrestricted.gg/models"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  catálogo oficial
-                </a>
-                . Você também pode digitar outro ID.
+                {draftHost === "openrouter.ai" ? (
+                  <>
+                    Use <code>openrouter/free</code> ou um ID terminado em{" "}
+                    <code>:free</code>. Modelos grátis têm limites de uso e a
+                    seleção automática pode variar.
+                  </>
+                ) : (
+                  <>
+                    IDs sugeridos pela{" "}
+                    <a
+                      href="https://unrestricted.gg/api"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      documentação da API
+                    </a>{" "}
+                    e pelo{" "}
+                    <a
+                      href="https://unrestricted.gg/models"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      catálogo oficial
+                    </a>
+                    . Você também pode digitar outro ID.
+                  </>
+                )}
               </small>
             </div>
           </div>
           <p className="small">
-            Para usar Unrestricted.gg, gere em{" "}
-            <a
-              href="https://unrestricted.gg/account/api#keys"
-              target="_blank"
-              rel="noreferrer"
-            >
-              unrestricted.gg/account/api
-            </a>{" "}
-            uma chave caller <code>sbc_</code> com escopo{" "}
-            <code>gateway:invoke</code>; chave de conta <code>sbk_</code> não
-            funciona nas rotas de modelo. Cole a chave acima. A Secret de
-            servidor é apenas uma alternativa se você não preencher o campo.
+            {draftHost === "openrouter.ai" ? (
+              <>
+                Crie uma chave em{" "}
+                <a
+                  href="https://openrouter.ai/settings/keys"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  OpenRouter API Keys
+                </a>{" "}
+                e cole-a acima. O Crafty envia apenas o modelo grátis escolhido,
+                desativa fallback de provedores e não inclui plugins pagos.
+              </>
+            ) : draftHost === "unrestricted.gg" ? (
+              <>
+                Para usar Unrestricted.gg, gere em{" "}
+                <a
+                  href="https://unrestricted.gg/account/api#keys"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  unrestricted.gg/account/api
+                </a>{" "}
+                uma chave caller <code>sbc_</code> com escopo{" "}
+                <code>gateway:invoke</code>; chave de conta <code>sbk_</code>{" "}
+                não funciona nas rotas de modelo. Cole a chave acima.
+              </>
+            ) : (
+              <>
+                Cole a chave compatível com seu endpoint acima. A Secret de
+                servidor é apenas uma alternativa se você não preencher o
+                campo.
+              </>
+            )}
           </p>
           <div className="footer-actions">
             <button
@@ -562,7 +629,8 @@ export default function CraftyPage() {
                 test.isPending ||
                 !draftHasCredential ||
                 !connectionDraft.apiEndpoint.trim() ||
-                !connectionDraft.model.trim()
+                !connectionDraft.model.trim() ||
+                !openRouterModelAllowed
               }
             >
               {test.isPending ? "Conectando…" : "Conectar API"}
@@ -581,6 +649,8 @@ export default function CraftyPage() {
                       connection.apiEndpoint.trim()
                     ? "A chave não é salva pelo Crafty e foi apagada ao recarregar. Cole-a novamente no campo acima."
                     : "Cole a chave no campo acima. A conexão ainda não foi testada nesta aba."
+                  : !openRouterModelAllowed
+                    ? "Para OpenRouter, use openrouter/free ou um modelo cujo ID termine em :free."
                   : test.isPending
                     ? "Testando conexão…"
                     : feedback ||
