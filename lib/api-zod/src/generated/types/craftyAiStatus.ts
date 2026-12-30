@@ -8,6 +8,8 @@
 
 export interface CraftyAiStatus {
   configured: boolean;
+  unrestrictedKeyConfigured: boolean;
+  customKeyConfigured: boolean;
   /** @nullable */
   setupMessage: string | null;
 }

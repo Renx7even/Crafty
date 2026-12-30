@@ -17,4 +17,9 @@ export interface NarrativeChatInput {
   characterContext?: string;
   /** @maxLength 500 */
   apiEndpoint: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  model: string;
 }

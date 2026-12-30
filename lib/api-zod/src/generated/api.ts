@@ -22,6 +22,8 @@ export const HealthCheckResponse = zod.object({
  */
 export const GetCraftyStatusResponse = zod.object({
   "configured": zod.boolean(),
+  "unrestrictedKeyConfigured": zod.boolean(),
+  "customKeyConfigured": zod.boolean(),
   "setupMessage": zod.string().nullable()
 })
 
@@ -39,6 +41,9 @@ export const sendCraftyMessageBodyCharacterContextMax = 5000;
 
 export const sendCraftyMessageBodyApiEndpointMax = 500;
 
+export const sendCraftyMessageBodyModelMin = 1;
+export const sendCraftyMessageBodyModelMax = 200;
+
 
 
 export const SendCraftyMessageBody = zod.object({
@@ -47,7 +52,8 @@ export const SendCraftyMessageBody = zod.object({
   "content": zod.string().min(sendCraftyMessageBodyMessagesItemContentMin).max(sendCraftyMessageBodyMessagesItemContentMax)
 })).min(sendCraftyMessageBodyMessagesMin).max(sendCraftyMessageBodyMessagesMax),
   "characterContext": zod.string().max(sendCraftyMessageBodyCharacterContextMax).optional(),
-  "apiEndpoint": zod.url().max(sendCraftyMessageBodyApiEndpointMax)
+  "apiEndpoint": zod.url().max(sendCraftyMessageBodyApiEndpointMax),
+  "model": zod.string().min(sendCraftyMessageBodyModelMin).max(sendCraftyMessageBodyModelMax)
 })
 
 export const SendCraftyMessageResponse = zod.object({
@@ -62,10 +68,14 @@ export const SendCraftyMessageResponse = zod.object({
  */
 export const testCraftyConnectionBodyApiEndpointMax = 500;
 
+export const testCraftyConnectionBodyModelMin = 1;
+export const testCraftyConnectionBodyModelMax = 200;
+
 
 
 export const TestCraftyConnectionBody = zod.object({
-  "apiEndpoint": zod.url().max(testCraftyConnectionBodyApiEndpointMax)
+  "apiEndpoint": zod.url().max(testCraftyConnectionBodyApiEndpointMax),
+  "model": zod.string().min(testCraftyConnectionBodyModelMin).max(testCraftyConnectionBodyModelMax)
 })
 
 export const TestCraftyConnectionResponse = zod.object({
