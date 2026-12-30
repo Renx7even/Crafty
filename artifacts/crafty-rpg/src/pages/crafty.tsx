@@ -24,6 +24,8 @@ const STORAGE_AI_CONNECTION = "crafty.ai-connection.v1";
 type AiConnection = { apiEndpoint: string; model: string };
 const UNRESTRICTED_ENDPOINT = "https://unrestricted.gg/v1";
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1";
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1";
+const GROQ_MODEL_IDS = ["openai/gpt-oss-120b"];
 const UNRESTRICTED_MODEL_IDS = [
   "unrestricted",
   "unrestricted-fast",
@@ -162,11 +164,13 @@ export default function CraftyPage() {
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [connectionVerified, setConnectionVerified] = useState(false);
   const [providerPreset, setProviderPreset] = useState(
-    connection.apiEndpoint === OPENROUTER_ENDPOINT
-      ? "openrouter"
-      : connection.apiEndpoint === UNRESTRICTED_ENDPOINT
-        ? "unrestricted"
-        : "custom",
+    connection.apiEndpoint === GROQ_ENDPOINT
+      ? "groq"
+      : connection.apiEndpoint === OPENROUTER_ENDPOINT
+        ? "openrouter"
+        : connection.apiEndpoint === UNRESTRICTED_ENDPOINT
+          ? "unrestricted"
+          : "custom",
   );
   const [feedback, setFeedback] = useState("");
   const test = useTestCraftyConnection();
@@ -446,12 +450,21 @@ export default function CraftyPage() {
                     setApiKeyDraft("");
                     setConnectionVerified(false);
                     setFeedback("");
+                  } else if (preset === "groq") {
+                    setConnectionDraft({
+                      apiEndpoint: GROQ_ENDPOINT,
+                      model: "openai/gpt-oss-120b",
+                    });
+                    setApiKeyDraft("");
+                    setConnectionVerified(false);
+                    setFeedback("");
                   }
                 }}
               >
                 <option value="custom">Outro endpoint compatível</option>
                 <option value="unrestricted">Unrestricted.gg</option>
                 <option value="openrouter">OpenRouter</option>
+                <option value="groq">Groq</option>
               </select>
               <small className="small">
                 O preset preenche a URL oficial e um modelo documentado; você
@@ -487,7 +500,9 @@ export default function CraftyPage() {
                 }}
               />
               <small className="small">
-                {draftHost === "openrouter.ai"
+                {draftHost === "api.groq.com"
+                  ? "Groq usa https://api.groq.com/openai/v1."
+                  : draftHost === "openrouter.ai"
                   ? "OpenRouter usa https://openrouter.ai/api/v1."
                   : "Unrestricted.gg usa https://unrestricted.gg/v1. Para outros serviços, cole a URL base ou a URL completa terminada em /chat/completions."}
               </small>
@@ -523,9 +538,11 @@ export default function CraftyPage() {
               <input
                 id="apiModel"
                 list={
-                  draftHost === "openrouter.ai"
-                    ? "openRouterModelIds"
-                    : "unrestrictedModelIds"
+                  draftHost === "api.groq.com"
+                    ? "groqModelIds"
+                    : draftHost === "openrouter.ai"
+                      ? "openRouterModelIds"
+                      : "unrestrictedModelIds"
                 }
                 maxLength={200}
                 autoCapitalize="none"
@@ -542,7 +559,13 @@ export default function CraftyPage() {
                   setFeedback("");
                 }}
               />
-              {draftHost === "openrouter.ai" ? (
+              {draftHost === "api.groq.com" ? (
+                <datalist id="groqModelIds">
+                  {GROQ_MODEL_IDS.map((modelId) => (
+                    <option key={modelId} value={modelId} />
+                  ))}
+                </datalist>
+              ) : draftHost === "openrouter.ai" ? (
                 <datalist id="openRouterModelIds">
                   <option value="openrouter/free" />
                 </datalist>
@@ -554,7 +577,29 @@ export default function CraftyPage() {
                 </datalist>
               )}
               <small className="small">
-                {draftHost === "openrouter.ai" ? (
+                {draftHost === "api.groq.com" ? (
+                  <>
+                    <code>openai/gpt-oss-120b</code> aparece no catálogo atual
+                    da{" "}
+                    <a
+                      href="https://console.groq.com/docs/models"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Groq
+                    </a>
+                    . É uma API remota; cotas e limites do plano Groq se aplicam.
+                    Consulte os{" "}
+                    <a
+                      href="https://console.groq.com/docs/rate-limits"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      limites atuais
+                    </a>
+                    .
+                  </>
+                ) : draftHost === "openrouter.ai" ? (
                   <>
                     Use <code>openrouter/free</code> ou um ID terminado em{" "}
                     <code>:free</code>. Modelos grátis têm limites de uso e a
@@ -585,7 +630,21 @@ export default function CraftyPage() {
             </div>
           </div>
           <p className="small">
-            {draftHost === "openrouter.ai" ? (
+            {draftHost === "api.groq.com" ? (
+              <>
+                Gere sua chave no{" "}
+                <a
+                  href="https://console.groq.com/keys"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  console da Groq
+                </a>{" "}
+                e cole-a no campo acima. O Crafty usa a API remota da Groq;
+                existem cotas e limites de uso, que dependem do provedor e da
+                conta.
+              </>
+            ) : draftHost === "openrouter.ai" ? (
               <>
                 Crie uma chave em{" "}
                 <a

@@ -159,6 +159,10 @@ function isOpenRouterEndpoint(baseURL: string): boolean {
   return new URL(baseURL).hostname.toLowerCase() === "openrouter.ai";
 }
 
+function isGroqEndpoint(baseURL: string): boolean {
+  return new URL(baseURL).hostname.toLowerCase() === "api.groq.com";
+}
+
 function isAllowedOpenRouterModel(model: string): boolean {
   const id = model.trim();
   return id === "openrouter/free" || (id.endsWith(":free") && id.length > 5);
@@ -206,20 +210,42 @@ function redactProviderDetail(detail: string, apiKey?: string): string {
 function providerFailure(
   error: unknown,
   apiKey?: string,
+  baseURL?: string,
 ): { status: number; message: string } {
   if (error instanceof MissingApiKeyError)
     return { status: 503, message: error.message };
   const status = error instanceof OpenAI.APIError ? error.status : undefined;
+  const groq = baseURL ? isGroqEndpoint(baseURL) : false;
   if (status !== undefined) {
     const titles: Record<number, string> = {
       400: "O provedor recusou o modelo ou o formato da solicitação.",
-      401: "O provedor recusou a chave de API.",
+      401: groq
+        ? "A Groq recusou a chave de API. Confira se a chave está ativa e foi copiada corretamente."
+        : "O provedor recusou a chave de API.",
       402: "O provedor informou orçamento esgotado; confira créditos e limite de gasto da chave.",
       403: "A chave não tem permissão para usar esse modelo ou endpoint.",
       404: "O provedor não encontrou o endpoint ou o modelo solicitado.",
-      429: "O provedor aplicou um limite temporário de chamadas.",
+      429: groq
+        ? "A Groq aplicou um limite de uso ou de chamadas. Confira as cotas do seu plano e tente novamente mais tarde."
+        : "O provedor aplicou um limite temporário de chamadas.",
+      500: groq
+        ? "A Groq está temporariamente indisponível. Tente novamente mais tarde."
+        : "O provedor está temporariamente indisponível.",
+      502: groq
+        ? "A Groq está temporariamente indisponível. Tente novamente mais tarde."
+        : "O provedor está temporariamente indisponível.",
+      503: groq
+        ? "A Groq está temporariamente indisponível. Tente novamente mais tarde."
+        : "O provedor está temporariamente indisponível.",
+      504: groq
+        ? "A Groq demorou para responder e está indisponível no momento. Tente novamente."
+        : "O provedor demorou para responder. Tente novamente.",
     };
-    const title = titles[status] ?? `O provedor respondeu com HTTP ${status}.`;
+    const title =
+      titles[status] ??
+      (groq
+        ? `A Groq respondeu com HTTP ${status}.`
+        : `O provedor respondeu com HTTP ${status}.`);
     const detail =
       error instanceof OpenAI.APIError
         ? redactProviderDetail(providerErrorDetail(error), apiKey)
@@ -232,7 +258,9 @@ function providerFailure(
   return {
     status: 502,
     message:
-      "Não foi possível conectar. Confira HTTPS e se a API oferece chat completions compatíveis com OpenAI.",
+      groq
+        ? "Não foi possível alcançar a Groq agora. Confira sua conexão e tente novamente."
+        : "Não foi possível conectar. Confira HTTPS e se a API oferece chat completions compatíveis com OpenAI.",
   };
 }
 
@@ -306,7 +334,9 @@ router.post("/crafty/chat", async (req, res) => {
     const client = getClient(endpoint, apiKey);
     const body = openRouterChatBody(endpoint, {
       model,
-      max_tokens: 8192,
+      ...(isGroqEndpoint(endpoint)
+        ? { max_completion_tokens: 8192 }
+        : { max_tokens: 8192 }),
       messages: [
         {
           role: "system",
@@ -346,7 +376,7 @@ router.post("/crafty/chat", async (req, res) => {
       }),
     );
   } catch (error) {
-    const failure = providerFailure(error, apiKey);
+    const failure = providerFailure(error, apiKey, endpoint);
     req.log.error(
       {
         status: error instanceof OpenAI.APIError ? error.status : undefined,
@@ -398,10 +428,16 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
   try {
     apiKey = resolveApiKey(endpoint, submittedKey);
     const client = getClient(endpoint, apiKey);
-    const maxTokens = isOpenRouterEndpoint(endpoint) ? 512 : 8;
+    const maxTokens = isOpenRouterEndpoint(endpoint)
+      ? 512
+      : isGroqEndpoint(endpoint)
+        ? 1024
+        : 8;
     const body = openRouterChatBody(endpoint, {
       model,
-      max_tokens: maxTokens,
+      ...(isGroqEndpoint(endpoint)
+        ? { max_completion_tokens: maxTokens }
+        : { max_tokens: maxTokens }),
       messages: [{ role: "user", content: "Responda apenas: OK." }],
     });
     const response = await client.chat.completions.create(
@@ -425,7 +461,7 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
       }),
     );
   } catch (error) {
-    const failure = providerFailure(error, apiKey);
+    const failure = providerFailure(error, apiKey, endpoint);
     req.log.error(
       {
         status: error instanceof OpenAI.APIError ? error.status : undefined,
