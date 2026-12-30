@@ -140,6 +140,12 @@ function providerFailure(error: unknown): { status: number; message: string } {
       status: 502,
       message: "A API não encontrou /chat/completions. Confira a URL base.",
     };
+  if (status === 402)
+    return {
+      status: 502,
+      message:
+        "O provedor retornou HTTP 402. Confira a ativação, o saldo ou os créditos da conta dessa API.",
+    };
   if (status === 400)
     return {
       status: 502,
