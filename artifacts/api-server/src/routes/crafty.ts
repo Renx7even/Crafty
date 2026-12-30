@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import OpenAI from "openai";
+import OpenAI, { APIError } from "openai";
 import { Router, type IRouter } from "express";
 import {
   GetCraftyStatusResponse,
@@ -104,10 +104,11 @@ async function normalizeEndpoint(value: string): Promise<string> {
   const basePath = path.replace(/\/chat\/completions$/i, "");
   return `${url.origin}${basePath}`;
 }
-function getClient(baseURL: string): OpenAI {
+function resolveApiKey(baseURL: string, submittedKey?: string): string {
   const hostname = new URL(baseURL).hostname.toLowerCase();
   const apiKey =
-    hostname === "unrestricted.gg" ? unrestrictedApiKey : genericApiKey;
+    submittedKey?.trim() ||
+    (hostname === "unrestricted.gg" ? unrestrictedApiKey : genericApiKey);
   if (!apiKey) {
     const secretName =
       hostname === "unrestricted.gg"
@@ -117,6 +118,10 @@ function getClient(baseURL: string): OpenAI {
       `Cadastre ${secretName} em Secrets no servidor para usar esta API.`,
     );
   }
+  return apiKey;
+}
+
+function getClient(baseURL: string, apiKey: string): OpenAI {
   return new OpenAI({
     baseURL,
     apiKey,
@@ -126,32 +131,61 @@ function getClient(baseURL: string): OpenAI {
       globalThis.fetch(input, { ...init, redirect: "error" }),
   });
 }
-function providerFailure(error: unknown): { status: number; message: string } {
+
+function providerErrorDetail(error: APIError): string {
+  const body: unknown = error.error;
+  if (typeof body === "string") return body;
+  if (body && typeof body === "object") {
+    const record = body as Record<string, unknown>;
+    if (typeof record.message === "string") return record.message;
+    if (typeof record.detail === "string") return record.detail;
+    if (typeof record.error === "string") return record.error;
+    if (
+      record.error &&
+      typeof record.error === "object" &&
+      "message" in record.error &&
+      typeof record.error.message === "string"
+    )
+      return record.error.message;
+  }
+  return error.message.replace(/^\d{3}\s*/, "");
+}
+
+function redactProviderDetail(detail: string, apiKey?: string): string {
+  let safe = detail.trim();
+  if (apiKey) safe = safe.split(apiKey).join("[chave ocultada]");
+  return safe
+    .replace(/Bearer\s+\S+/gi, "Bearer [chave ocultada]")
+    .replace(/\b(?:sbc|sbk)_[A-Za-z0-9._-]+\b/g, "[chave ocultada]")
+    .slice(0, 400);
+}
+
+function providerFailure(
+  error: unknown,
+  apiKey?: string,
+): { status: number; message: string } {
   if (error instanceof MissingApiKeyError)
     return { status: 503, message: error.message };
   const status = error instanceof OpenAI.APIError ? error.status : undefined;
-  if (status === 401 || status === 403)
+  if (status !== undefined) {
+    const titles: Record<number, string> = {
+      400: "O provedor recusou o modelo ou o formato da solicitação.",
+      401: "O provedor recusou a chave de API.",
+      402: "O provedor informou orçamento esgotado; confira créditos e limite de gasto da chave.",
+      403: "A chave não tem permissão para usar esse modelo ou endpoint.",
+      404: "O provedor não encontrou o endpoint ou o modelo solicitado.",
+      429: "O provedor aplicou um limite temporário de chamadas.",
+    };
+    const title = titles[status] ?? `O provedor respondeu com HTTP ${status}.`;
+    const detail =
+      error instanceof OpenAI.APIError
+        ? redactProviderDetail(providerErrorDetail(error), apiKey)
+        : "";
     return {
       status: 502,
-      message: "A API recusou a chave configurada no servidor.",
+      message: detail ? `${title} Detalhe: ${detail}` : title,
     };
-  if (status === 404)
-    return {
-      status: 502,
-      message: "A API não encontrou /chat/completions. Confira a URL base.",
-    };
-  if (status === 402)
-    return {
-      status: 502,
-      message:
-        "O provedor retornou HTTP 402. Confira a ativação, o saldo ou os créditos da conta dessa API.",
-    };
-  if (status === 400)
-    return {
-      status: 502,
-      message:
-        "A API recusou o modelo ou a solicitação. Confira o identificador do modelo.",
-    };
+  }
   return {
     status: 502,
     message:
@@ -181,15 +215,12 @@ router.post("/crafty/chat", async (req, res) => {
     return;
   }
 
-  if (!configured()) {
-    res.status(503).json({
-      error:
-        "Cadastre UNRESTRICTED_GG_API_KEY para Unrestricted.gg ou CRAFTY_AI_API_KEY para outro endpoint em Secrets no servidor.",
-    });
+  const { messages, characterContext, apiEndpoint, model, apiKey: submittedKey } =
+    parsed.data;
+  if (submittedKey && /[\r\n]/.test(submittedKey)) {
+    res.status(400).json({ error: "A chave deve estar em uma única linha." });
     return;
   }
-
-  const { messages, characterContext, apiEndpoint, model } = parsed.data;
   let endpoint: string;
   try {
     endpoint = await normalizeEndpoint(apiEndpoint);
@@ -210,8 +241,10 @@ router.post("/crafty/chat", async (req, res) => {
   while (size > 20000 && recentMessages.length > 1)
     size -= recentMessages.shift()!.content.length;
 
+  let apiKey: string | undefined;
   try {
-    const client = getClient(endpoint);
+    apiKey = resolveApiKey(endpoint, submittedKey);
+    const client = getClient(endpoint, apiKey);
     const response = await client.chat.completions.create({
       model,
       max_tokens: 8192,
@@ -251,7 +284,7 @@ router.post("/crafty/chat", async (req, res) => {
       }),
     );
   } catch (error) {
-    const failure = providerFailure(error);
+    const failure = providerFailure(error, apiKey);
     req.log.error(
       {
         status: error instanceof OpenAI.APIError ? error.status : undefined,
@@ -269,15 +302,11 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Informe o endereço da API." });
     return;
   }
-  if (!configured()) {
-    res.status(503).json({
-      error:
-        "Cadastre UNRESTRICTED_GG_API_KEY para Unrestricted.gg ou CRAFTY_AI_API_KEY para outro endpoint em Secrets no servidor.",
-    });
+  const { apiEndpoint, model, apiKey: submittedKey } = parsed.data;
+  if (submittedKey && /[\r\n]/.test(submittedKey)) {
+    res.status(400).json({ error: "A chave deve estar em uma única linha." });
     return;
   }
-
-  const { apiEndpoint, model } = parsed.data;
   let endpoint: string;
   try {
     endpoint = await normalizeEndpoint(apiEndpoint);
@@ -291,8 +320,10 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
     return;
   }
 
+  let apiKey: string | undefined;
   try {
-    const client = getClient(endpoint);
+    apiKey = resolveApiKey(endpoint, submittedKey);
+    const client = getClient(endpoint, apiKey);
     const response = await client.chat.completions.create({
       model,
       max_tokens: 8,
@@ -313,7 +344,7 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
       }),
     );
   } catch (error) {
-    const failure = providerFailure(error);
+    const failure = providerFailure(error, apiKey);
     req.log.error(
       {
         status: error instanceof OpenAI.APIError ? error.status : undefined,

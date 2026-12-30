@@ -22,4 +22,6 @@ export interface NarrativeChatInput {
      * @maxLength 200
      */
   model: string;
+  /** @maxLength 4096 */
+  apiKey?: string;
 }

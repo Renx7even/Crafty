@@ -149,6 +149,10 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        apiKey:
+          type: string
+          maxLength: 4096
+          writeOnly: true
       required:
         - messages
         - apiEndpoint
@@ -164,6 +168,10 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        apiKey:
+          type: string
+          maxLength: 4096
+          writeOnly: true
       required: [apiEndpoint, model]
     CraftyConnectionTest:
       type: object
