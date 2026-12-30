@@ -49,6 +49,8 @@ export interface NarrativeChatInput {
      * @maxLength 200
      */
   model: string;
+  /** @maxLength 4096 */
+  apiKey?: string;
 }
 
 export interface CraftyConnectionInput {
@@ -59,6 +61,8 @@ export interface CraftyConnectionInput {
      * @maxLength 200
      */
   model: string;
+  /** @maxLength 4096 */
+  apiKey?: string;
 }
 
 export interface CraftyConnectionTest {

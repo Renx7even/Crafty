@@ -8,6 +8,7 @@ export function Chat({
   visible,
   apiEndpoint,
   model,
+  apiKey,
   enabled,
   context,
   history,
@@ -18,6 +19,7 @@ export function Chat({
   visible: boolean;
   apiEndpoint: string;
   model: string;
+  apiKey: string;
   enabled: boolean;
   context?: string;
   history: NarrativeMessage[];
@@ -56,6 +58,7 @@ export function Chat({
                   .map((m) => ({ ...m, content: m.content.slice(0, 4000) })),
                 apiEndpoint,
                 model,
+                apiKey: apiKey.trim() || undefined,
                 characterContext: context,
               },
             })
@@ -64,8 +67,19 @@ export function Chat({
           ? `O mundo reage à sua ação: ${messages.at(-1)?.content}\n\nDescreva melhor sua abordagem ou diga o que deseja fazer em seguida. (Modo local: configure uma API em Mais para narração generativa.)`
           : `Recebi sua pergunta: “${messages.at(-1)?.content}”.\n\nO modo local não usa um modelo de linguagem. Configure uma API em Mais para respostas generativas.`;
       store([...messages, { role: "assistant", content }]);
-    } catch {
-      setError("A IA não respondeu. Sua mensagem foi mantida.");
+    } catch (requestError) {
+      const data =
+        requestError && typeof requestError === "object" && "data" in requestError
+          ? (requestError as { data?: unknown }).data
+          : undefined;
+      const detail =
+        data && typeof data === "object" && "error" in data &&
+        typeof (data as { error: unknown }).error === "string"
+          ? (data as { error: string }).error
+          : requestError instanceof Error
+            ? requestError.message
+            : "A IA não respondeu.";
+      setError(`${detail} Sua mensagem foi mantida.`);
     } finally {
       onBusy?.(false);
     }
