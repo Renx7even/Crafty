@@ -106,14 +106,20 @@ async function normalizeEndpoint(value: string): Promise<string> {
 }
 function resolveApiKey(baseURL: string, submittedKey?: string): string {
   const hostname = new URL(baseURL).hostname.toLowerCase();
-  const apiKey =
-    submittedKey?.trim() ||
-    (hostname === "unrestricted.gg" ? unrestrictedApiKey : genericApiKey);
+  const fallbackKey =
+    hostname === "unrestricted.gg"
+      ? unrestrictedApiKey
+      : hostname === "openrouter.ai"
+        ? undefined
+        : genericApiKey;
+  const apiKey = submittedKey?.trim() || fallbackKey;
   if (!apiKey) {
+    if (hostname === "openrouter.ai")
+      throw new MissingApiKeyError(
+        "Cole sua chave do OpenRouter no campo Chave de API do Crafty.",
+      );
     const secretName =
-      hostname === "unrestricted.gg"
-        ? "UNRESTRICTED_GG_API_KEY"
-        : "CRAFTY_AI_API_KEY";
+      hostname === "unrestricted.gg" ? "UNRESTRICTED_GG_API_KEY" : "CRAFTY_AI_API_KEY";
     throw new MissingApiKeyError(
       `Cadastre ${secretName} em Secrets no servidor para usar esta API.`,
     );
@@ -130,6 +136,26 @@ function getClient(baseURL: string, apiKey: string): OpenAI {
     fetch: (input, init) =>
       globalThis.fetch(input, { ...init, redirect: "error" }),
   });
+}
+
+function isOpenRouterEndpoint(baseURL: string): boolean {
+  return new URL(baseURL).hostname.toLowerCase() === "openrouter.ai";
+}
+
+function isAllowedOpenRouterModel(model: string): boolean {
+  const id = model.trim();
+  return id === "openrouter/free" || (id.endsWith(":free") && id.length > 5);
+}
+
+function openRouterChatBody(
+  baseURL: string,
+  body: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!isOpenRouterEndpoint(baseURL)) return body;
+  return {
+    ...body,
+    provider: { allow_fallbacks: false },
+  };
 }
 
 function providerErrorDetail(error: APIError): string {
@@ -215,8 +241,13 @@ router.post("/crafty/chat", async (req, res) => {
     return;
   }
 
-  const { messages, characterContext, apiEndpoint, model, apiKey: submittedKey } =
-    parsed.data;
+  const {
+    messages,
+    characterContext,
+    apiEndpoint,
+    apiKey: submittedKey,
+  } = parsed.data;
+  const model = parsed.data.model.trim();
   if (submittedKey && /[\r\n]/.test(submittedKey)) {
     res.status(400).json({ error: "A chave deve estar em uma única linha." });
     return;
@@ -234,6 +265,17 @@ router.post("/crafty/chat", async (req, res) => {
     return;
   }
 
+  if (
+    isOpenRouterEndpoint(endpoint) &&
+    !isAllowedOpenRouterModel(model)
+  ) {
+    res.status(400).json({
+      error:
+        "OpenRouter aceita no Crafty apenas openrouter/free ou IDs de modelo terminados em :free.",
+    });
+    return;
+  }
+
   const recentMessages = messages.slice(-20);
   let size =
     (characterContext?.length ?? 0) +
@@ -245,7 +287,7 @@ router.post("/crafty/chat", async (req, res) => {
   try {
     apiKey = resolveApiKey(endpoint, submittedKey);
     const client = getClient(endpoint, apiKey);
-    const response = await client.chat.completions.create({
+    const body = openRouterChatBody(endpoint, {
       model,
       max_tokens: 8192,
       messages: [
@@ -261,6 +303,9 @@ router.post("/crafty/chat", async (req, res) => {
         })),
       ],
     });
+    const response = await client.chat.completions.create(
+      body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
+    );
 
     const content = response.choices[0]?.message.content;
     if (typeof content !== "string" || !content.trim()) {
@@ -302,7 +347,8 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Informe o endereço da API." });
     return;
   }
-  const { apiEndpoint, model, apiKey: submittedKey } = parsed.data;
+  const { apiEndpoint, apiKey: submittedKey } = parsed.data;
+  const model = parsed.data.model.trim();
   if (submittedKey && /[\r\n]/.test(submittedKey)) {
     res.status(400).json({ error: "A chave deve estar em uma única linha." });
     return;
@@ -320,15 +366,29 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
     return;
   }
 
+  if (
+    isOpenRouterEndpoint(endpoint) &&
+    !isAllowedOpenRouterModel(model)
+  ) {
+    res.status(400).json({
+      error:
+        "OpenRouter aceita no Crafty apenas openrouter/free ou IDs de modelo terminados em :free.",
+    });
+    return;
+  }
+
   let apiKey: string | undefined;
   try {
     apiKey = resolveApiKey(endpoint, submittedKey);
     const client = getClient(endpoint, apiKey);
-    const response = await client.chat.completions.create({
+    const body = openRouterChatBody(endpoint, {
       model,
       max_tokens: 8,
       messages: [{ role: "user", content: "Responda apenas: OK." }],
     });
+    const response = await client.chat.completions.create(
+      body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
+    );
     if (!response.choices[0]?.message.content?.trim()) {
       res.status(502).json({
         error:
