@@ -9,6 +9,7 @@ import {
   TestCraftyConnectionBody,
   TestCraftyConnectionResponse,
 } from "@workspace/api-zod";
+import { emptyConnectionResponseMessage } from "../lib/craftyConnectionDiagnostics.js";
 
 const router: IRouter = Router();
 
@@ -381,18 +382,22 @@ router.post("/crafty/test-connection", async (req, res): Promise<void> => {
   try {
     apiKey = resolveApiKey(endpoint, submittedKey);
     const client = getClient(endpoint, apiKey);
+    const maxTokens = isOpenRouterEndpoint(endpoint) ? 512 : 8;
     const body = openRouterChatBody(endpoint, {
       model,
-      max_tokens: 8,
+      max_tokens: maxTokens,
       messages: [{ role: "user", content: "Responda apenas: OK." }],
     });
     const response = await client.chat.completions.create(
       body as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
     );
-    if (!response.choices[0]?.message.content?.trim()) {
+    const emptyResponseMessage = emptyConnectionResponseMessage(
+      response,
+      maxTokens,
+    );
+    if (emptyResponseMessage) {
       res.status(502).json({
-        error:
-          "A API respondeu sem conteúdo. Confira se o endpoint aceita chat completions.",
+        error: emptyResponseMessage,
       });
       return;
     }
