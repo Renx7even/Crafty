@@ -21,7 +21,14 @@ const STORAGE_CHARACTER = "crafty.character.v1";
 const STORAGE_CONVERSATION = "crafty.conversation.v1";
 const STORAGE_EQUIPMENT_RULES = "crafty.equipment-rules.v1";
 const STORAGE_AI_CONNECTION = "crafty.ai-connection.v1";
-type AiConnection = { apiEndpoint: string };
+type AiConnection = { apiEndpoint: string; model: string };
+const UNRESTRICTED_ENDPOINT = "https://unrestricted.gg/v1";
+const UNRESTRICTED_MODEL_IDS = [
+  "unrestricted",
+  "unrestricted-fast",
+  "deepseek-flash-v1214-unrestricted",
+  "deepseek-flash-v1214-unrestricted-fast",
+];
 const defaultCharacter = (): Character => ({
   id: crypto.randomUUID(),
   nome: "",
@@ -55,6 +62,14 @@ const readStorage = <T,>(key: string, fallback: T): T => {
     return fallback;
   }
 };
+function readAiConnection(): AiConnection {
+  const saved = readStorage<Partial<AiConnection>>(STORAGE_AI_CONNECTION, {});
+  return {
+    apiEndpoint:
+      typeof saved.apiEndpoint === "string" ? saved.apiEndpoint : "",
+    model: typeof saved.model === "string" ? saved.model : "",
+  };
+}
 function errorMessage(error: unknown): string {
   if (error && typeof error === "object" && "data" in error) {
     const data = (error as { data?: unknown }).data;
@@ -68,7 +83,14 @@ function errorMessage(error: unknown): string {
   }
   return error instanceof Error
     ? error.message
-    : "Falha no teste de conexão. Confira o endpoint e a chave.";
+    : "Falha no teste de conexão. Confira URL, modelo e chave no servidor.";
+}
+function endpointHost(value: string): string {
+  try {
+    return new URL(value.trim()).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
 }
 
 type Roster = { active: string; names: Record<string, string> };
@@ -129,15 +151,36 @@ export default function CraftyPage() {
       }).messages,
   );
   const [connection, setConnection] = useState<AiConnection>(() =>
-    readStorage(STORAGE_AI_CONNECTION, { apiEndpoint: "" }),
+    readAiConnection(),
   );
   const [connectionDraft, setConnectionDraft] = useState(connection);
+  const [providerPreset, setProviderPreset] = useState(
+    connection.apiEndpoint === UNRESTRICTED_ENDPOINT
+      ? "unrestricted"
+      : "custom",
+  );
   const [feedback, setFeedback] = useState("");
   const test = useTestCraftyConnection();
   const status = useGetCraftyStatus();
   const ai = status.data;
+  const currentHost = endpointHost(connection.apiEndpoint);
+  const currentKeyConfigured =
+    currentHost === "unrestricted.gg"
+      ? ai?.unrestrictedKeyConfigured
+      : ai?.customKeyConfigured;
+  const draftHost = endpointHost(connectionDraft.apiEndpoint);
+  const draftKeyConfigured =
+    draftHost === "unrestricted.gg"
+      ? ai?.unrestrictedKeyConfigured
+      : ai?.customKeyConfigured;
+  const unchangedConnection =
+    connection.apiEndpoint.trim() === connectionDraft.apiEndpoint.trim() &&
+    connection.model.trim() === connectionDraft.model.trim();
   const online = Boolean(
-    ai?.configured && connection.apiEndpoint.trim(),
+    currentKeyConfigured &&
+      unchangedConnection &&
+      connection.apiEndpoint.trim() &&
+      connection.model.trim(),
   );
   function write(key: string, value: unknown) {
     try {
@@ -232,10 +275,6 @@ export default function CraftyPage() {
                   write("crafty.campaign", e.target.value);
                 }}
               />
-              <small className="small">
-                Cole a URL base ou o endpoint completo terminado em
-                {" "}/chat/completions.
-              </small>
             </div>
             <div className="field">
               <label htmlFor="activeCharacter">Personagem ativo</label>
@@ -263,6 +302,7 @@ export default function CraftyPage() {
           history={history}
           context={context}
           apiEndpoint={connection.apiEndpoint}
+          model={connection.model}
           enabled={online}
           onBusy={setBusy}
           store={(messages) => {
@@ -302,6 +342,7 @@ export default function CraftyPage() {
           kind="assistant"
           visible={view === "assistant"}
           apiEndpoint={connection.apiEndpoint}
+          model={connection.model}
           enabled={online}
           history={assistant}
           store={(messages) => {
@@ -314,11 +355,36 @@ export default function CraftyPage() {
         <h2>Configurações de IA</h2>
         <div className="panel">
           <p className="muted">
-            Cole a URL HTTPS pública da API. O Crafty detecta automaticamente
-            um modelo disponível. A chave fica somente em Secrets no servidor;
-            nunca a coloque nesta página.
+            Escolha um preset ou informe qualquer endpoint HTTPS público
+            compatível com OpenAI Chat Completions. URL e modelo continuam
+            editáveis.
           </p>
-          <div className="grid">
+          <div className="grid ai-config-grid">
+            <div className="field">
+              <label htmlFor="apiPreset">Preset de API</label>
+              <select
+                id="apiPreset"
+                value={providerPreset}
+                onChange={(event) => {
+                  const preset = event.target.value;
+                  setProviderPreset(preset);
+                  if (preset === "unrestricted") {
+                    setConnectionDraft({
+                      apiEndpoint: UNRESTRICTED_ENDPOINT,
+                      model: "unrestricted",
+                    });
+                    setFeedback("");
+                  }
+                }}
+              >
+                <option value="custom">Outro endpoint compatível</option>
+                <option value="unrestricted">Unrestricted.gg</option>
+              </select>
+              <small className="small">
+                O preset preenche a URL oficial e um modelo documentado; você
+                pode editar os dois campos abaixo.
+              </small>
+            </div>
             <div className="field">
               <label htmlFor="apiEndpoint">API</label>
               <input
@@ -329,9 +395,10 @@ export default function CraftyPage() {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder="https://api.exemplo.com/v1"
+                placeholder={UNRESTRICTED_ENDPOINT}
                 value={connectionDraft.apiEndpoint}
                 onChange={(event) => {
+                  setProviderPreset("custom");
                   setConnectionDraft({
                     ...connectionDraft,
                     apiEndpoint: event.target.value,
@@ -340,24 +407,87 @@ export default function CraftyPage() {
                 }}
               />
               <small className="small">
-                Aceita URL base ou URL terminada em /chat/completions. O
-                serviço deve oferecer /models e chat completions compatíveis
-                com OpenAI.
+                Unrestricted.gg usa https://unrestricted.gg/v1. Para outros
+                serviços, cole a URL base ou a URL completa terminada em
+                /chat/completions.
+              </small>
+            </div>
+            <div className="field">
+              <label htmlFor="apiModel">Modelo</label>
+              <input
+                id="apiModel"
+                list="unrestrictedModelIds"
+                maxLength={200}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Digite o identificador do modelo"
+                value={connectionDraft.model}
+                onChange={(event) => {
+                  setConnectionDraft({
+                    ...connectionDraft,
+                    model: event.target.value,
+                  });
+                  setFeedback("");
+                }}
+              />
+              <datalist id="unrestrictedModelIds">
+                {UNRESTRICTED_MODEL_IDS.map((modelId) => (
+                  <option key={modelId} value={modelId} />
+                ))}
+              </datalist>
+              <small className="small">
+                IDs sugeridos pela{" "}
+                <a
+                  href="https://unrestricted.gg/api"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  documentação da API
+                </a>{" "}
+                e pelo{" "}
+                <a
+                  href="https://unrestricted.gg/models"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  catálogo oficial
+                </a>
+                . Você também pode digitar outro ID.
               </small>
             </div>
           </div>
+          <p className="small">
+            Para usar Unrestricted.gg, gere em{" "}
+            <a
+              href="https://unrestricted.gg/account/api#keys"
+              target="_blank"
+              rel="noreferrer"
+            >
+              unrestricted.gg/account/api
+            </a>{" "}
+            uma chave caller com escopo <code>gateway:invoke</code>. No Replit,
+            em Ferramentas → Secrets, salve-a com o nome{" "}
+            <code>UNRESTRICTED_GG_API_KEY</code>. A chave de conta <code>sbk_</code>
+            não funciona nas rotas de modelo; use a chave caller <code>sbc_</code>.
+            Para outros endpoints, use <code>CRAFTY_AI_API_KEY</code>. Nunca
+            cole a chave aqui: o servidor envia a autenticação Bearer. Reinicie
+            o servidor da API depois de salvar Secrets.
+          </p>
           <div className="footer-actions">
             <button
               className="primary"
               id="connectAI"
               disabled={
                 test.isPending ||
-                !ai?.configured ||
-                !connectionDraft.apiEndpoint.trim()
+                !draftKeyConfigured ||
+                !connectionDraft.apiEndpoint.trim() ||
+                !connectionDraft.model.trim()
               }
               onClick={() => {
                 const value = {
                   apiEndpoint: connectionDraft.apiEndpoint.trim(),
+                  model: connectionDraft.model.trim(),
                 };
                 test.mutate(
                   { data: value },
@@ -387,12 +517,18 @@ export default function CraftyPage() {
               ? "Verificando configuração…"
               : !ai
                 ? "Servidor indisponível. O modo local continua disponível."
-                : !ai.configured
-                  ? ai.setupMessage
+                : !connectionDraft.apiEndpoint.trim()
+                  ? "Escolha um preset ou cole a URL da API para ver as instruções de conexão."
+                  : !draftKeyConfigured
+                  ? draftHost === "unrestricted.gg"
+                    ? "Falta UNRESTRICTED_GG_API_KEY em Secrets. A conexão ainda não foi testada."
+                    : "Falta CRAFTY_AI_API_KEY em Secrets. A conexão ainda não foi testada."
                   : test.isPending
                     ? "Testando conexão…"
                     : feedback ||
-                      "Chave do servidor configurada. Informe uma URL HTTPS para conectar."}
+                      (online
+                        ? `Último teste bem-sucedido com o modelo ${connection.model}.`
+                        : "Preencha URL e modelo. A conexão só fica ativa depois de um teste bem-sucedido.")}
           </p>
         </div>
         <div className="panel">

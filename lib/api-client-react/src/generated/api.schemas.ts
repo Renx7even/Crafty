@@ -11,6 +11,8 @@ export interface HealthStatus {
 
 export interface CraftyAiStatus {
   configured: boolean;
+  unrestrictedKeyConfigured: boolean;
+  customKeyConfigured: boolean;
   /** @nullable */
   setupMessage: string | null;
 }
@@ -42,11 +44,21 @@ export interface NarrativeChatInput {
   characterContext?: string;
   /** @maxLength 500 */
   apiEndpoint: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  model: string;
 }
 
 export interface CraftyConnectionInput {
   /** @maxLength 500 */
   apiEndpoint: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  model: string;
 }
 
 export interface CraftyConnectionTest {

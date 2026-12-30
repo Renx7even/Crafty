@@ -7,6 +7,7 @@ export function Chat({
   kind,
   visible,
   apiEndpoint,
+  model,
   enabled,
   context,
   history,
@@ -16,6 +17,7 @@ export function Chat({
   kind: "assistant" | "rpg";
   visible: boolean;
   apiEndpoint: string;
+  model: string;
   enabled: boolean;
   context?: string;
   history: NarrativeMessage[];
@@ -53,6 +55,7 @@ export function Chat({
                   .slice(-20)
                   .map((m) => ({ ...m, content: m.content.slice(0, 4000) })),
                 apiEndpoint,
+                model,
                 characterContext: context,
               },
             })
